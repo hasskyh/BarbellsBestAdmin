@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Secrets — real values live in .env locally, never committed.
+# .env.example shows the expected keys with no values.
+.env
+
+# WhatsApp session data — this is effectively a login credential for the
+# linked account. Committing it would let anyone with repo access act as
+# that WhatsApp session.
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Runtime state, not source — auto-created with sensible defaults on first
+# run if missing (see loadConfig()/loadReminders() in index.js). Also
+# contains real member IDs and message content, not just settings.
+config.json
+reminders.json
+
+# Logs
+bot.log
+
+# Personal sticker used by !kys — not something to publish publicly.
+# Remove this line if you'd rather have it included.
+assets/kys.webp
