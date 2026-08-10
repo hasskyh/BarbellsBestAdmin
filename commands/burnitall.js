@@ -1,5 +1,5 @@
 import { mapConcurrent } from '../lib/concurrency.js';
-import { isSuperuser } from '../lib/permissions.js';
+import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { getRecentMessages } from '../lib/messageStore.js';
 
 const BURN_CONCURRENCY = 5;
@@ -13,13 +13,13 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, jid, authorId } = ctx;
-        if (!isSuperuser(authorId)) return;
+        if (await rejectUnlessAuthorized(sock, msg, isOwner(authorId), 'You are not the owner.')) return;
 
         // Only messages seen since the bot's last restart are eligible — see
         // lib/messageStore.js for why (Baileys keeps no history of its own)
         const toDelete = getRecentMessages(jid)
             .filter((m) => m.key.id !== msg.key.id)
-            .filter((m) => !isSuperuser(m.authorId))
+            .filter((m) => !isOwner(m.authorId))
             .slice(-10);
 
         const results = await mapConcurrent(toDelete, BURN_CONCURRENCY, async (m) => {

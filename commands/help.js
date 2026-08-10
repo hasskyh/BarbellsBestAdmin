@@ -1,4 +1,4 @@
-import { isAdminTier, isSuperuser } from '../lib/permissions.js';
+import { isSuperuserTier, isOwner } from '../lib/permissions.js';
 import { reply } from '../lib/wa.js';
 
 export default {
@@ -21,27 +21,31 @@ export default {
         ];
 
         const lines = [...publicHelp];
-        if (isAdminTier(authorId)) {
-            lines.push(
-                '',
-                'Admin commands:',
-                '!modme — become admin (reply to someone to mod them instead)',
-                '!unmod — reply to someone to remove their admin status',
-                '!delete — reply to a message to delete it',
-                "!shhh (+ more h's) — mutes the chat, deleting up to 3 messages per h before it turns back on automatically",
-                '!speak — turns shush mode back off early',
-                '!ping — bot status, config, and reminders'
-            );
-        }
-        if (isSuperuser(authorId)) {
+        if (isSuperuserTier(authorId)) {
             lines.push(
                 '',
                 'Superuser commands:',
+                '!adminme — become an admin (reply to someone to make them one instead)',
+                '!unadmin — reply to someone to remove their admin status',
+                '!delete — reply to a message to delete it',
+                "!shhh (+ more h's) — mutes the chat, deleting up to 3 messages per h before it turns back on automatically",
+                '!speak — turns shush mode back off early',
+                '!ping — bot status, config, and reminders',
+                '!unliv — reply to someone to clear their pending !liv queue',
+                '!unpester — reply to someone to stop pestering them'
+            );
+        }
+        if (isOwner(authorId)) {
+            lines.push(
+                '',
+                'Owner commands:',
                 '!laugh — reply to react 😂 to a message; send alone to toggle auto-react mode',
                 '!coup — temporarily demotes other admins as a prank, then restores them',
                 '!burnitall — deletes the 10 messages before it, no muting',
-                '!sume — grants admin tier (reply to someone to grant them instead)',
-                '!unsu — reply to someone to revoke their admin tier'
+                '!sume — grants superuser tier (reply to someone to grant them instead)',
+                '!unsu — reply to someone to revoke their superuser tier',
+                '!liv <sentence> — reply to someone to queue it; each message they send after has a 1/20 chance of firing it as "<sentence> 👍" (stacks — call it again to queue more)',
+                '!pester — reply to someone to start pestering them; every message they send after has a 1/10 chance of a random pesters.txt line as a reply (indefinite until !unpester, does not stack)'
             );
         }
 

@@ -1,4 +1,4 @@
-import { isSuperuser, rejectUnlessAuthorized } from '../lib/permissions.js';
+import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { toggleFunnyMode } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
 import { getQuotedKey } from '../lib/wa.js';
@@ -12,7 +12,7 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, jid, authorId, botJid } = ctx;
-        if (await rejectUnlessAuthorized(sock, msg, isSuperuser(authorId), "You're just not that funny")) return;
+        if (await rejectUnlessAuthorized(sock, msg, isOwner(authorId), "You're just not that funny")) return;
 
         const quotedKey = getQuotedKey(msg, botJid);
         if (quotedKey) {

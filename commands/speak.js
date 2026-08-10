@@ -1,4 +1,4 @@
-import { isAdminTier } from '../lib/permissions.js';
+import { isSuperuserTier, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { shushedChats } from '../lib/state.js';
 
 export default {
@@ -9,8 +9,8 @@ export default {
         return body.toLowerCase() === '!speak';
     },
     async handler(ctx) {
-        const { sock, jid, authorId } = ctx;
-        if (!isAdminTier(authorId)) return;
+        const { sock, msg, jid, authorId } = ctx;
+        if (await rejectUnlessAuthorized(sock, msg, isSuperuserTier(authorId), 'You are not a superuser.')) return;
 
         shushedChats.delete(jid);
         console.log(`!speak: shush mode OFF for ${jid}`);

@@ -1,4 +1,4 @@
-import { isAdminTier } from '../lib/permissions.js';
+import { isSuperuserTier } from '../lib/permissions.js';
 import { shushedChats } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
 
@@ -15,7 +15,7 @@ export default {
         const { sock, jid, authorId, body } = ctx;
         const hCount = body.match(SHUSH_REGEX)[1].length;
 
-        if (!isAdminTier(authorId)) {
+        if (!isSuperuserTier(authorId)) {
             // Trying to shush people without permission gets you shushed
             // instead — kicked for h*10 seconds, then added back
             const kickMs = hCount * 10 * 1000;
@@ -26,7 +26,7 @@ export default {
                     mentions: [authorId]
                 });
                 await sock.groupParticipantsUpdate(jid, [authorId], 'remove');
-                console.log(`!shhh: non-admin ${authorId} kicked for ${kickMs}ms after trying to use it without permission`);
+                console.log(`!shhh: non-superuser ${authorId} kicked for ${kickMs}ms after trying to use it without permission`);
 
                 setTimeout(async () => {
                     try {
@@ -37,7 +37,7 @@ export default {
                     }
                 }, kickMs);
             } catch (err) {
-                console.error('Failed to kick non-admin for misusing !shhh:', err);
+                console.error('Failed to kick non-superuser for misusing !shhh:', err);
             }
             return;
         }

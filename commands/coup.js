@@ -1,4 +1,4 @@
-import { isSuperuser, rejectUnlessAuthorized } from '../lib/permissions.js';
+import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { humanDelay, sleep } from '../lib/time.js';
 
 const COUP_DEMOTE_DURATION_MS = 60000; // how long other admins stay demoted before being restored
@@ -13,7 +13,7 @@ export default {
     async handler(ctx) {
         const { sock, msg, jid, authorId, botJid } = ctx;
         // anyone could otherwise trigger the coup below
-        if (await rejectUnlessAuthorized(sock, msg, isSuperuser(authorId), 'Now why would I take orders from you?')) return;
+        if (await rejectUnlessAuthorized(sock, msg, isOwner(authorId), 'Now why would I take orders from you?')) return;
 
         const metadata = await sock.groupMetadata(jid);
         // Only other regular admins get demoted — the group's creator

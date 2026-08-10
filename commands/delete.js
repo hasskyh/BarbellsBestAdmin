@@ -1,4 +1,4 @@
-import { isAdminTier } from '../lib/permissions.js';
+import { isSuperuserTier, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { reply, getQuotedKey } from '../lib/wa.js';
 
 export default {
@@ -10,7 +10,7 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, jid, authorId, botJid } = ctx;
-        if (!isAdminTier(authorId)) return;
+        if (await rejectUnlessAuthorized(sock, msg, isSuperuserTier(authorId), 'You are not a superuser.')) return;
 
         const quotedKey = getQuotedKey(msg, botJid);
         if (!quotedKey) {

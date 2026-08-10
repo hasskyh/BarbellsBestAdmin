@@ -1,4 +1,4 @@
-import { isSuperuser } from '../lib/permissions.js';
+import { isOwner } from '../lib/permissions.js';
 import { isFunnyMode } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
 
@@ -11,7 +11,7 @@ export default {
     configKey: 'laugh',
     async run(ctx) {
         const { sock, msg, jid, authorId } = ctx;
-        if (!isFunnyMode() || !isSuperuser(authorId)) return;
+        if (!isFunnyMode() || !isOwner(authorId)) return;
 
         await humanDelay();
         await sock.sendMessage(jid, { react: { text: '😂', key: msg.key } });

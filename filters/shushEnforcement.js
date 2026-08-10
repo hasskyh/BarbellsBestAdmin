@@ -1,4 +1,4 @@
-import { isSuperuser } from '../lib/permissions.js';
+import { isOwner } from '../lib/permissions.js';
 import { shushedChats } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
 import { randomShh } from '../lib/quips.js';
@@ -17,7 +17,7 @@ export default {
         const shushState = shushedChats.get(jid);
         if (!shushState) return;
 
-        const isExempt = authorId === shushState.initiatorId || isSuperuser(authorId);
+        const isExempt = authorId === shushState.initiatorId || isOwner(authorId);
         if (shushState.budget <= 0 || isExempt) return;
 
         try {

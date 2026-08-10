@@ -1,5 +1,5 @@
 import { config, NON_TOGGLE_CONFIG_KEYS, knownMembers } from '../lib/config.js';
-import { isAdminTier } from '../lib/permissions.js';
+import { isSuperuserTier } from '../lib/permissions.js';
 import { isFunnyMode } from '../lib/state.js';
 import { reminders } from '../lib/reminders.js';
 import { formatDuration } from '../lib/time.js';
@@ -14,12 +14,16 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, authorId, jid } = ctx;
-        if (!isAdminTier(authorId)) return;
 
         const uptimeSec = Math.floor(process.uptime());
         const hours = Math.floor(uptimeSec / 3600);
         const minutes = Math.floor((uptimeSec % 3600) / 60);
         const seconds = uptimeSec % 60;
+
+        if (!isSuperuserTier(authorId)) {
+            await reply(sock, msg, `Uptime: ${hours}h ${minutes}m ${seconds}s`)
+            return;
+        }
 
         const configLines = Object.entries(config)
             .filter(([key]) => !NON_TOGGLE_CONFIG_KEYS.has(key))

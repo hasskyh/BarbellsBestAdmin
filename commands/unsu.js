@@ -1,5 +1,5 @@
-import { adminTier, saveAdminTier } from '../lib/config.js';
-import { isSuperuser } from '../lib/permissions.js';
+import { superuserTier, saveSuperuserTier } from '../lib/config.js';
+import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { reply, resolveRequiredReplyTarget } from '../lib/wa.js';
 
 export default {
@@ -12,16 +12,16 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, authorId } = ctx;
-        if (!isSuperuser(authorId)) return;
+        if (await rejectUnlessAuthorized(sock, msg, isOwner(authorId), 'You are not the owner.')) return;
 
         const targetId = resolveRequiredReplyTarget(msg);
         if (!targetId) {
-            await reply(sock, msg, "Usage: reply to a message with !unsu to revoke that person's admin tier.");
+            await reply(sock, msg, "Usage: reply to a message with !unsu to revoke that person's superuser tier.");
             return;
         }
 
-        adminTier.delete(targetId);
-        saveAdminTier();
-        console.log(`!unsu: revoked admin tier from ${targetId} (${adminTier.size} admin(s) total)`);
+        superuserTier.delete(targetId);
+        saveSuperuserTier();
+        console.log(`!unsu: revoked superuser tier from ${targetId} (${superuserTier.size} superuser(s) total)`);
     }
 };
