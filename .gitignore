@@ -8,8 +8,7 @@ node_modules/
 # WhatsApp session data — this is effectively a login credential for the
 # linked account. Committing it would let anyone with repo access act as
 # that WhatsApp session.
-.wwebjs_auth/
-.wwebjs_cache/
+auth/
 
 # Runtime state, not source — auto-created with sensible defaults on first
 # run if missing (see loadConfig()/loadReminders() in index.js). Also
