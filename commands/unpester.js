@@ -1,5 +1,5 @@
 import { isSuperuserTier, rejectUnlessAuthorized } from '../lib/permissions.js';
-import { activePesters } from '../lib/state.js';
+import { activePesters, saveRuntimeState } from '../lib/state.js';
 import { getQuotedAuthor, reply } from '../lib/wa.js';
 
 export default {
@@ -21,6 +21,7 @@ export default {
 
         const stateKey = `${jid}:${targetId}`;
         const wasActive = activePesters.delete(stateKey);
+        saveRuntimeState();
         console.log(`!unpester: cleared ${targetId} in ${jid} (was active: ${wasActive})`);
     }
 };

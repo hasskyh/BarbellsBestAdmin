@@ -17,11 +17,10 @@ export default {
         if (!matchedWord) return;
 
         console.log(`Banned word "${matchedWord}" matched from ${authorId}: "${body}"`);
-        // Demote rather than remove — a no-op if they weren't an admin
+        // Delete + call them out, but don't touch their admin status
         await moderateAndPunish(sock, msg, jid, authorId, {
             warning: `⚠️ @${authorId.split('@')[0]} used a banned word.`,
-            punish: () => sock.groupParticipantsUpdate(jid, [authorId], 'demote'),
-            successLog: `Demoted ${authorId} for banned word "${matchedWord}"`,
+            successLog: `Deleted banned-word message from ${authorId} for "${matchedWord}"`,
             errorLog: 'Failed to moderate banned-word message:'
         });
     }

@@ -3,7 +3,7 @@ import { moderateAndPunish } from '../lib/moderation.js';
 
 const LINK_REGEX = /(https?:\/\/[^\s]+)|(www\.[^\s]+)|(chat\.whatsapp\.com\/[^\s]+)/gi;
 const SELL_OR_TICKET_WORDS = ['sell', 'ticket'];
-const ARTIST_WORDS = ['bruno', 'mars', 'ariane', 'grande'];
+const ARTIST_WORDS = ['bruno', 'mars', 'ariane', 'grande', 'taylor', 'swift'];
 
 // Vets a member's first message in the chat: an unvetted sender posting a
 // link or a ticket-scalping keyword combo gets removed; a clean first

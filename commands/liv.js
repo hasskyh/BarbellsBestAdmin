@@ -1,5 +1,5 @@
 import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
-import { livQueues } from '../lib/state.js';
+import { livQueues, saveRuntimeState } from '../lib/state.js';
 import { getQuotedAuthor, reply } from '../lib/wa.js';
 
 export default {
@@ -16,12 +16,20 @@ export default {
     // sentence onto their queue rather than replacing it — safe to stack
     // since the queue only ever drains, never loops.
     async handler(ctx) {
-        const { sock, msg, jid, body, firstWord, authorId } = ctx;
+        const { sock, msg, jid, body, firstWord, authorId, botJid } = ctx;
 
         const targetId = getQuotedAuthor(msg);
         const sentence = body.slice(firstWord.length).trim();
         if (!targetId || !sentence) {
             await reply(sock, msg, 'Usage: reply to someone with !liv <sentence>');
+            return;
+        }
+
+        // The bot's own messages never get dispatched back through the
+        // filters (see index.js), so a queue targeting it would just sit
+        // dead forever — refuse outright rather than leave inert clutter.
+        if (targetId === botJid) {
+            await reply(sock, msg, "Can't !liv the bot itself.");
             return;
         }
 
@@ -32,6 +40,7 @@ export default {
             livQueues.set(stateKey, queue);
         }
         queue.push(sentence);
+        saveRuntimeState();
 
         console.log(`!liv: queued "${sentence}" for ${targetId} in ${jid} (${queue.length} pending)`);
     }

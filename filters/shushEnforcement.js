@@ -1,5 +1,5 @@
 import { isOwner } from '../lib/permissions.js';
-import { shushedChats } from '../lib/state.js';
+import { shushedChats, saveRuntimeState } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
 import { randomShh } from '../lib/quips.js';
 
@@ -35,6 +35,7 @@ export default {
                 console.log(`Shush mode: budget exhausted for ${jid}, turning off`);
                 await sock.sendMessage(jid, { text: 'Alright, you can all speak now.' });
             }
+            saveRuntimeState();
         } catch (err) {
             console.error('Failed to delete message during shush mode:', err);
         }

@@ -1,5 +1,5 @@
 import { isSuperuserTier } from '../lib/permissions.js';
-import { shushedChats } from '../lib/state.js';
+import { shushedChats, saveRuntimeState } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
 
 export const SHUSH_REGEX = /^!s(h+)$/i;
@@ -44,6 +44,7 @@ export default {
 
         const shushBudget = hCount * 3;
         shushedChats.set(jid, { budget: shushBudget, initiatorId: authorId });
+        saveRuntimeState();
         console.log(`!shhh: shush mode ON for ${jid} with a budget of ${shushBudget}, initiated by ${authorId}`);
     }
 };

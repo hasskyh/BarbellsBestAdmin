@@ -11,10 +11,11 @@ node_modules/
 auth/
 
 # Runtime state, not source — auto-created with sensible defaults on first
-# run if missing (see loadConfig()/loadReminders() in index.js). Also
-# contains real member IDs and message content, not just settings.
+# run if missing (see loadConfig()/loadReminders()/loadState() in lib/).
+# Also contains real member IDs and message content, not just settings.
 config.json
 reminders.json
+state.json
 
 # Logs
 bot.log

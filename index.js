@@ -1,5 +1,5 @@
 import fs from 'fs';
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, jidNormalizedUser } from 'baileys';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, jidNormalizedUser, toNumber } from 'baileys';
 import qrcode from 'qrcode-terminal';
 
 import { loadEnvFile } from './lib/env.js';
@@ -17,6 +17,26 @@ loadEnvFile(fromRoot('.env'));
 
 const AUTH_DIR = fromRoot('auth');
 const TRAILING_FILTER_ORDER = 90; // filters at/above this run after commands, not before
+
+// Baileys tags a message.upsert batch's `type`, but that doesn't cleanly
+// separate "genuinely new" from "backlog" — WhatsApp delivers some things
+// (e.g. replies to announcements, which are explicitly muted/non-notifying)
+// through a non-'notify' path even though they're live, so gating on type
+// alone silently drops them. Gate on the message's own age instead, and
+// dedup by ID since dropping the type gate means the same message could in
+// principle be delivered more than once.
+const MAX_BACKLOG_AGE_MS = 100_000;
+const MAX_TRACKED_MESSAGE_IDS = 2000;
+const processedMessageIds = new Set();
+
+function alreadyProcessed(id) {
+    if (processedMessageIds.has(id)) return true;
+    processedMessageIds.add(id);
+    if (processedMessageIds.size > MAX_TRACKED_MESSAGE_IDS) {
+        processedMessageIds.delete(processedMessageIds.values().next().value);
+    }
+    return false;
+}
 
 async function loadModules(dirName) {
     const dir = fromRoot(dirName);
@@ -156,15 +176,20 @@ async function connect() {
         }
     });
 
-    sock.ev.on('messages.upsert', ({ messages, type }) => {
-        // 'notify' = live incoming messages; anything else (e.g. 'append'
-        // history-sync batches on connect) shouldn't be treated as new input
-        if (type !== 'notify') return;
-
+    sock.ev.on('messages.upsert', ({ messages }) => {
         for (const msg of messages) {
             // Skip system/meta messages (revokes, ephemeral-setting changes,
             // etc.) that carry no real chat text
             if (!msg.message || msg.message.protocolMessage) continue;
+
+            if (alreadyProcessed(msg.key.id)) continue;
+
+            // Only act on something said recently — covers genuine deep
+            // history-sync backlog after being offline a while, not just
+            // Baileys' 'notify' vs other upsert types (see the note above
+            // MAX_BACKLOG_AGE_MS for why type alone isn't the right gate)
+            const ageMs = Date.now() - toNumber(msg.messageTimestamp) * 1000;
+            if (ageMs > MAX_BACKLOG_AGE_MS) continue;
 
             // Recorded even for our own messages (fromMe) so !burnitall can
             // clean those up too — but our own messages never get dispatched
