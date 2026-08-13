@@ -19,6 +19,8 @@ export default {
             '!remindme <number> <seconds/minutes/hours/days> [message]: set a reminder',
             '!downvote: reacts 👎 to the owner\'s last 3 messages',
             '!liv <sentence>: reply to someone to queue it; each message they send after has a 1/20 chance of firing it as "<sentence> 👍" (stacks)',
+            '!laugh: react 😂 to the message you\'re replying to, or toggle auto-react mode if sent standalone',
+            '!pester: reply to someone to start pestering them with random lines',
             '!<anything else>: searches for a gif matching your words'
         ];
 
@@ -35,18 +37,18 @@ export default {
                 '!ping: bot status, config, and reminders',
                 '!unliv: stop !living',
                 '!unpester: stop pestering',
+                '!burnitall: deletes the 10 messages before it',
+                '!toggle <name>: turns a command on/off (names match !ping\'s config list)',
             );
         }
         if (isOwner(authorId)) {
             lines.push(
                 '',
                 'Owner commands:',
-                '!laugh: get what you deserve',
-                '!coup: stages a coup',
-                '!burnitall: deletes the 10 messages before it',
                 '!sume: grants superuser tier',
                 '!unsu: revokes superuser tier',
-                '!pester: reply to someone to start pestering them with random lines'
+                '!log (+ more g\'s): recent bot log lines, each extra g reaches one chunk further back',
+                '!state: shushes, liv/pester queues, reminders, known members, and superuser tier',
             );
         }
 

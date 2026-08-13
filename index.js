@@ -11,7 +11,7 @@ import { setSock, getSock } from './lib/connection.js';
 import { reminders, scheduleReminder } from './lib/reminders.js';
 import { recordMessage } from './lib/messageStore.js';
 import { config } from './lib/config.js';
-import { getAuthorId, getChatJid, getMessageText, isGroupJid } from './lib/wa.js';
+import { getAuthorId, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
 
 loadEnvFile(fromRoot('.env'));
 
@@ -92,6 +92,14 @@ async function runFilter(filter, ctx) {
 }
 
 async function handleMessage(sock, botJid, msg) {
+    // Reactions are still recorded above (recordMessage runs on every
+    // message.upsert entry, this one included) but never dispatched to
+    // commands/filters — several filters key purely on authorId and don't
+    // look at body content, so a reaction would otherwise silently count as
+    // a real message toward !liv/!pester triggers, funnyReact, livGreet, and
+    // firstMessageFilter's known-member whitelisting.
+    if (isReactionMessage(msg)) return;
+
     const jid = getChatJid(msg);
     const authorId = getAuthorId(msg);
     const body = getMessageText(msg);

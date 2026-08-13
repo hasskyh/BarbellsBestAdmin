@@ -1,5 +1,5 @@
 import { mapConcurrent } from '../lib/concurrency.js';
-import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
+import { isOwner, isSuperuserTier, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { getRecentMessages } from '../lib/messageStore.js';
 
 const BURN_CONCURRENCY = 5;
@@ -13,7 +13,7 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, jid, authorId } = ctx;
-        if (await rejectUnlessAuthorized(sock, msg, isOwner(authorId), 'You are not the owner.')) return;
+        if (await rejectUnlessAuthorized(sock, msg, isSuperuserTier(authorId), 'You are not a superuser.')) return;
 
         // Only messages seen since the bot's last restart are eligible — see
         // lib/messageStore.js for why (Baileys keeps no history of its own)

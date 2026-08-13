@@ -12,7 +12,7 @@ export default {
         const livId = process.env.LIV_ID || '';
         if (!livId || authorId !== livId) return;
 
-        const shouldGreet = Math.random() < 0.5;
+        const shouldGreet = Math.random() < 0.01;
         console.log(`Liv greet roll: ${shouldGreet ? 'greeting' : 'skipped'}`);
         if (shouldGreet) {
             await humanDelay();

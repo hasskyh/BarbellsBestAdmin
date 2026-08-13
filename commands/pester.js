@@ -1,4 +1,3 @@
-import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { activePesters, saveRuntimeState } from '../lib/state.js';
 import { getQuotedAuthor, reply } from '../lib/wa.js';
 
@@ -14,8 +13,7 @@ export default {
     // the bot replying with a random line from pesters.txt. Doesn't drain or
     // expire on its own; only !unpester turns it off.
     async handler(ctx) {
-        const { sock, msg, jid, authorId, botJid } = ctx;
-        if (await rejectUnlessAuthorized(sock, msg, isOwner(authorId), 'You are not the owner.')) return;
+        const { sock, msg, jid, botJid } = ctx;
 
         const targetId = getQuotedAuthor(msg);
         if (!targetId) {
