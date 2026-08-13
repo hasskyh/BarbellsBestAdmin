@@ -1,4 +1,6 @@
 import { knownMembers, superuserTier } from '../lib/config.js';
+import { displayGroupName } from '../lib/groupNames.js';
+import { displayName } from '../lib/names.js';
 import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { reminders } from '../lib/reminders.js';
 import { activePesters, isFunnyMode, livQueues, shushedChats } from '../lib/state.js';
@@ -6,6 +8,12 @@ import { reply } from '../lib/wa.js';
 
 function listOrNone(items, formatItem) {
     return items.length ? items.map(formatItem).join('\n') : 'none';
+}
+
+// livQueues/activePesters keys are "${chatJid}:${targetId}" — resolve both halves
+function formatChatPersonKey(key) {
+    const [chatId, personId] = key.split(':');
+    return `${displayGroupName(chatId)}: ${displayName(personId)}`;
 }
 
 export default {
@@ -21,23 +29,23 @@ export default {
 
         const shushLines = listOrNone(
             [...shushedChats.entries()],
-            ([chatId, s]) => `- ${chatId}: budget ${s.budget}, started by @${s.initiatorId.split('@')[0]}`
+            ([chatId, s]) => `- ${displayGroupName(chatId)}: budget ${s.budget}, started by ${displayName(s.initiatorId)}`
         );
 
         const livLines = listOrNone(
             [...livQueues.entries()],
-            ([key, queue]) => `- ${key}: ${queue.length} queued`
+            ([key, queue]) => `- ${formatChatPersonKey(key)}: ${queue.length} queued`
         );
 
-        const pesterLines = listOrNone([...activePesters], (key) => `- ${key}`);
+        const pesterLines = listOrNone([...activePesters], (key) => `- ${formatChatPersonKey(key)}`);
 
         const reminderLines = listOrNone(
             reminders,
-            (r) => `- "${r.message}" for @${r.authorId.split('@')[0]} in ${r.chatId}`
+            (r) => `- "${r.message}" for ${displayName(r.authorId)} in ${displayGroupName(r.chatId)}`
         );
 
-        const knownMemberLines = listOrNone([...knownMembers], (id) => `- @${id.split('@')[0]}`);
-        const superuserLines = listOrNone([...superuserTier], (id) => `- @${id.split('@')[0]}`);
+        const knownMemberLines = listOrNone([...knownMembers], (id) => `- ${displayName(id)}`);
+        const superuserLines = listOrNone([...superuserTier], (id) => `- ${displayName(id)}`);
 
         const statusMessage = [
             `Funny mode: ${isFunnyMode() ? 'ON' : 'OFF'}`,

@@ -1,4 +1,5 @@
 import { config, NON_TOGGLE_CONFIG_KEYS, knownMembers } from '../lib/config.js';
+import { displayName } from '../lib/names.js';
 import { isSuperuserTier } from '../lib/permissions.js';
 import { isFunnyMode } from '../lib/state.js';
 import { reminders } from '../lib/reminders.js';
@@ -43,7 +44,7 @@ export default {
                     const remaining = remainingMs <= 0
                         ? 'overdue'
                         : `in ${formatDuration(remainingMs)}`;
-                    return `- ${remaining}: "${r.message}" (for @${r.authorId.split('@')[0]})`;
+                    return `- ${remaining}: "${r.message}" (for ${displayName(r.authorId)})`;
                 })
                 .join('\n')
             : 'none';
@@ -52,7 +53,6 @@ export default {
             `Uptime: ${hours}h ${minutes}m ${seconds}s`,
             `Known members whitelisted: ${knownMembers.size}`,
             `Funny mode: ${isFunnyMode() ? 'ON' : 'OFF'}`,
-            `Liv bound: ${process.env.LIV_ID || 'no'}`,
             '',
             `Reminders (${relevantReminders.length}):`,
             reminderLines,

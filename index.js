@@ -10,6 +10,8 @@ import { createBaileysLogger } from './lib/waLogger.js';
 import { setSock, getSock } from './lib/connection.js';
 import { reminders, scheduleReminder } from './lib/reminders.js';
 import { recordMessage } from './lib/messageStore.js';
+import { recordName } from './lib/names.js';
+import { recordGroupName } from './lib/groupNames.js';
 import { config } from './lib/config.js';
 import { getAuthorId, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
 
@@ -157,6 +159,16 @@ async function connect() {
     setSock(sock);
     sock.ev.on('creds.update', saveCreds);
 
+    // Group subjects don't ride along on every message the way pushName
+    // does for a sender's own name — these only fire on creation/rename, so
+    // prime the cache with everything the bot's currently in once connected
+    sock.ev.on('groups.upsert', (groups) => {
+        for (const group of groups) recordGroupName(group.id, group.subject);
+    });
+    sock.ev.on('groups.update', (updates) => {
+        for (const update of updates) recordGroupName(update.id, update.subject);
+    });
+
     let botJid = '';
 
     sock.ev.on('connection.update', (update) => {
@@ -169,6 +181,7 @@ async function connect() {
         if (connection === 'open') {
             botJid = jidNormalizedUser(sock.user.id);
             console.log(`Spam Moderation Bot is online! (${botJid})`);
+            sock.groupFetchAllParticipating().catch((err) => console.error('Failed to prime group name cache:', err));
         }
 
         if (connection === 'close') {
@@ -206,6 +219,8 @@ async function connect() {
                 recordMessage(msg);
             }
             if (msg.key.fromMe) continue;
+
+            recordName(getAuthorId(msg), msg.pushName);
 
             // Handled independently per message rather than awaited in
             // sequence, so a slow command (or one waiting on a rate-limited
