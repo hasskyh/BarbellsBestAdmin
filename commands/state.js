@@ -3,17 +3,10 @@ import { displayGroupName } from '../lib/groupNames.js';
 import { displayName } from '../lib/names.js';
 import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { reminders } from '../lib/reminders.js';
-import { activePesters, isFunnyMode, livQueues, shushedChats } from '../lib/state.js';
 import { reply } from '../lib/wa.js';
 
 function listOrNone(items, formatItem) {
     return items.length ? items.map(formatItem).join('\n') : 'none';
-}
-
-// livQueues/activePesters keys are "${chatJid}:${targetId}" — resolve both halves
-function formatChatPersonKey(key) {
-    const [chatId, personId] = key.split(':');
-    return `${displayGroupName(chatId)}: ${displayName(personId)}`;
 }
 
 export default {
@@ -27,18 +20,6 @@ export default {
         const { sock, msg, authorId } = ctx;
         if (await rejectUnlessAuthorized(sock, msg, isOwner(authorId), 'You are not the owner.')) return;
 
-        const shushLines = listOrNone(
-            [...shushedChats.entries()],
-            ([chatId, s]) => `- ${displayGroupName(chatId)}: budget ${s.budget}, started by ${displayName(s.initiatorId)}`
-        );
-
-        const livLines = listOrNone(
-            [...livQueues.entries()],
-            ([key, queue]) => `- ${formatChatPersonKey(key)}: ${queue.length} queued`
-        );
-
-        const pesterLines = listOrNone([...activePesters], (key) => `- ${formatChatPersonKey(key)}`);
-
         const reminderLines = listOrNone(
             reminders,
             (r) => `- "${r.message}" for ${displayName(r.authorId)} in ${displayGroupName(r.chatId)}`
@@ -48,17 +29,6 @@ export default {
         const superuserLines = listOrNone([...superuserTier], (id) => `- ${displayName(id)}`);
 
         const statusMessage = [
-            `Funny mode: ${isFunnyMode() ? 'ON' : 'OFF'}`,
-            '',
-            `Shushed chats (${shushedChats.size}):`,
-            shushLines,
-            '',
-            `Liv queues (${livQueues.size}):`,
-            livLines,
-            '',
-            `Active pesters (${activePesters.size}):`,
-            pesterLines,
-            '',
             `Reminders (${reminders.length}):`,
             reminderLines,
             '',

@@ -11,20 +11,13 @@ node_modules/
 auth/
 
 # Runtime state, not source — auto-created with sensible defaults on first
-# run if missing (see loadConfig()/loadReminders()/loadState() in lib/).
+# run if missing (see loadConfig()/loadReminders() in lib/).
 # Also contains real member IDs and message content, not just settings.
 config.json
 reminders.json
-state.json
 names.json
 groupNames.json
 pickTracker.json
-transcript.json
-topics.json
 
 # Logs
 bot.log
-
-# Personal sticker used by !kys — not something to publish publicly.
-# Remove this line if you'd rather have it included.
-assets/kys.webp

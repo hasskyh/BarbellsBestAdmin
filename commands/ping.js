@@ -1,7 +1,6 @@
 import { config, NON_TOGGLE_CONFIG_KEYS, knownMembers } from '../lib/config.js';
 import { displayName } from '../lib/names.js';
 import { isSuperuserTier } from '../lib/permissions.js';
-import { isFunnyMode } from '../lib/state.js';
 import { reminders } from '../lib/reminders.js';
 import { formatDuration } from '../lib/time.js';
 import { reply, isGroupJid } from '../lib/wa.js';
@@ -52,7 +51,6 @@ export default {
         const statusMessage = [
             `Uptime: ${hours}h ${minutes}m ${seconds}s`,
             `Known members whitelisted: ${knownMembers.size}`,
-            `Funny mode: ${isFunnyMode() ? 'ON' : 'OFF'}`,
             '',
             `Reminders (${relevantReminders.length}):`,
             reminderLines,

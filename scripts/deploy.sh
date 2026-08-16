@@ -41,7 +41,7 @@ npm install
 if [ ! -f .env ]; then
     echo ""
     echo "No .env found yet. Create one (see .env.example) with:"
-    echo "  GIPHY_API_KEY, SERPAPI_KEY, OWNER_ID, LIV_ID"
+    echo "  SERPAPI_KEY, OWNER_ID"
     echo "before pairing the bot."
 fi
 

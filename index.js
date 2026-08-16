@@ -9,7 +9,6 @@ import { resolveWaVersion } from './lib/waVersion.js';
 import { createBaileysLogger } from './lib/waLogger.js';
 import { setSock, getSock } from './lib/connection.js';
 import { reminders, scheduleReminder } from './lib/reminders.js';
-import { recordMessage } from './lib/messageStore.js';
 import { recordName } from './lib/names.js';
 import { recordGroupName } from './lib/groupNames.js';
 import { config } from './lib/config.js';
@@ -50,8 +49,7 @@ async function loadModules(dirName) {
 let shuttingDown = false;
 
 const commands = await loadModules('commands');
-const gifCommand = commands.find((c) => c.name === 'gif');
-const groupScopeCommands = commands.filter((c) => c.scope === 'group' && c !== gifCommand);
+const groupScopeCommands = commands.filter((c) => c.scope === 'group');
 const anyScopeCommands = commands.filter((c) => c.scope === 'any');
 
 const allFilters = (await loadModules('filters')).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -65,11 +63,6 @@ function isConfigEnabled(configKey) {
     return configKey == null || config[configKey] !== false;
 }
 
-// A command "counts" as recognized (blocking the gif-search fallback) purely
-// by matching its trigger — independent of whether its own config toggle is
-// on. Mirrors the original's static KNOWN_COMMANDS list, which never varied
-// with config state: disabling a command makes it a silent no-op, not a gif
-// search for its own name.
 async function runCommand(command, ctx) {
     if (!isConfigEnabled(command.configKey)) return;
 
@@ -94,12 +87,9 @@ async function runFilter(filter, ctx) {
 }
 
 async function handleMessage(sock, botJid, msg) {
-    // Reactions are still recorded above (recordMessage runs on every
-    // message.upsert entry, this one included) but never dispatched to
-    // commands/filters — several filters key purely on authorId and don't
-    // look at body content, so a reaction would otherwise silently count as
-    // a real message toward !liv/!pester triggers, funnyReact, livGreet, and
-    // firstMessageFilter's known-member whitelisting.
+    // A reaction (👍 etc.) has an empty body and would otherwise look like a
+    // genuine "clean first message" to firstMessageFilter, silently
+    // whitelisting the reactor without them ever posting real content.
     if (isReactionMessage(msg)) return;
 
     const jid = getChatJid(msg);
@@ -128,17 +118,11 @@ async function handleMessage(sock, botJid, msg) {
         if (result?.stop) return;
     }
 
-    let matched = false;
     for (const command of groupScopeCommands) {
         if (command.match(body, firstWord)) {
-            matched = true;
             await runCommand(command, ctx);
             break;
         }
-    }
-
-    if (!matched && body.startsWith('!') && gifCommand) {
-        await runCommand(gifCommand, ctx);
     }
 
     for (const filter of trailingFilters) {
@@ -212,20 +196,14 @@ async function connect() {
             const ageMs = Date.now() - toNumber(msg.messageTimestamp) * 1000;
             if (ageMs > MAX_BACKLOG_AGE_MS) continue;
 
-            // Recorded even for our own messages (fromMe) so !burnitall can
-            // clean those up too — but our own messages never get dispatched
-            // to commands/filters below, only recorded.
-            if (isGroupJid(msg.key.remoteJid)) {
-                recordMessage(msg);
-            }
+            // Our own messages never get dispatched to commands/filters
             if (msg.key.fromMe) continue;
 
             recordName(getAuthorId(msg), msg.pushName);
 
             // Handled independently per message rather than awaited in
             // sequence, so a slow command (or one waiting on a rate-limited
-            // API) can't stall the rest of a burst of incoming messages —
-            // this is what used to bottleneck !shhh keeping up.
+            // API) can't stall the rest of a burst of incoming messages.
             handleMessage(sock, botJid, msg).catch((err) => console.error('Unhandled error in message handler:', err));
         }
     });
