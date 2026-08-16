@@ -19,6 +19,8 @@ state.json
 names.json
 groupNames.json
 pickTracker.json
+transcript.json
+topics.json
 
 # Logs
 bot.log
