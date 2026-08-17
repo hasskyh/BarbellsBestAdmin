@@ -4,6 +4,9 @@
 # It does NOT start the bot — see the README-less instructions you were
 # given alongside this script for the first-run QR pairing step, which is
 # deliberately manual.
+
+# Finally got to use it!
+
 set -euo pipefail
 
 if [ "$(id -u)" -eq 0 ]; then
