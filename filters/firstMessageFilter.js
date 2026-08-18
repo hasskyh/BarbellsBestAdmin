@@ -1,5 +1,6 @@
 import { config, knownMembers, saveKnownMembers } from '../lib/config.js';
 import { moderateAndPunish } from '../lib/moderation.js';
+import { ownerId } from '../lib/permissions.js';
 import { removeFromCommunity } from '../lib/community.js';
 
 const LINK_REGEX = /(https?:\/\/[^\s]+)|(www\.[^\s]+)|(chat\.whatsapp\.com\/[^\s]+)/gi;
@@ -29,7 +30,8 @@ export default {
 
         if (config.linkFilter && hasLink) {
             await moderateAndPunish(sock, msg, jid, authorId, {
-                warning: `⚠️ @${authorId.split('@')[0]} was automatically removed. First-message link posting is restricted. Contact @${process.env.OWNER_ID.split('@')[0]} about reversing the ban.`,
+                warning: `⚠️ @${authorId.split('@')[0]} was automatically removed. First-message link posting is restricted. Contact @${ownerId().split('@')[0]} about reversing the ban.`,
+                mentions: [authorId, ownerId()].filter(Boolean),
                 punish: () => removeFromCommunity(sock, jid, authorId),
                 successLog: `Removed ${authorId} for first-message link: "${body}"`,
                 errorLog: 'Failed to moderate link message:'
