@@ -3,7 +3,7 @@ import makeWASocket, { useMultiFileAuthState, DisconnectReason, jidNormalizedUse
 import qrcode from 'qrcode-terminal';
 
 import { loadEnvFile } from './lib/env.js';
-import './lib/logger.js'; // side-effecting: tees console.log/error into bot.log
+import { withChatContext } from './lib/logger.js'; // also side-effecting: tees console.log/error into bot.log
 import { fromRoot } from './lib/paths.js';
 import { resolveWaVersion } from './lib/waVersion.js';
 import { createBaileysLogger } from './lib/waLogger.js';
@@ -13,6 +13,7 @@ import { recordMessage } from './lib/messageStore.js';
 import { recordName } from './lib/names.js';
 import { recordGroupName } from './lib/groupNames.js';
 import { config } from './lib/config.js';
+import { isOwner } from './lib/permissions.js';
 import { getAuthorId, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
 import { isAnnouncementGroup, primeGroupFacts } from './lib/community.js';
 
@@ -122,7 +123,25 @@ async function handleMessage(sock, botJid, msg) {
         }
     }
 
-    if (!isGroupJid(jid)) return;
+    // Everything below here is group-only, with one exception: the owner's DM
+    // doubles as a test bench for the gif fallback, so gifs can be tried out
+    // without spraying them into a real chat. Group-only commands typed there
+    // are recognized and ignored rather than gif-searched, so a stray !ban in
+    // the DM doesn't come back as a gif of a ban hammer.
+    if (!isGroupJid(jid)) {
+        if (!body.startsWith('!')) return;
+
+        const isGroupCommand = groupScopeCommands.some((command) => command.match(body, firstWord));
+        if (isGroupCommand) return;
+
+        if (!isOwner(authorId)) {
+            console.log(`Ignoring "${firstWord}" in a DM from ${authorId} — not the owner`);
+            return;
+        }
+
+        if (gifCommand) await runCommand(gifCommand, ctx);
+        return;
+    }
 
     // A community's announcement chat is the admins' broadcast channel, so
     // every filter sits it out — moderating it would only ever mean policing
@@ -240,7 +259,11 @@ async function connect() {
             // sequence, so a slow command (or one waiting on a rate-limited
             // API) can't stall the rest of a burst of incoming messages —
             // this is what used to bottleneck !shhh keeping up.
-            handleMessage(sock, botJid, msg).catch((err) => console.error('Unhandled error in message handler:', err));
+            // Bound to the chat for the whole dispatch (see lib/logger.js), so
+            // every log line any command or filter writes while handling this
+            // message records which chat it came from — that's what !log scopes on
+            withChatContext(msg.key.remoteJid, () =>
+                handleMessage(sock, botJid, msg).catch((err) => console.error('Unhandled error in message handler:', err)));
         }
     });
 

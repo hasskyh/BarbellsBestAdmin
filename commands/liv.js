@@ -1,4 +1,3 @@
-import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { livQueues, saveRuntimeState } from '../lib/state.js';
 import { getQuotedAuthor, reply } from '../lib/wa.js';
 
