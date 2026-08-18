@@ -19,7 +19,9 @@ export default {
         try {
             const results = await searchWeb(query);
             if (results.length) {
-                const lines = results.map((r, i) => `${i + 1}. ${r.title}\n${escapeTrailingPunctuation(r.link)}`);
+                // The matched text is the useful part; the title is only a
+                // stand-in for the result types Google returns no snippet for
+                const lines = results.map((r, i) => `${i + 1}. ${r.snippet || r.title}\n${escapeTrailingPunctuation(r.link)}`);
                 await reply(sock, msg, lines.join('\n\n'));
             } else {
                 await reply(sock, msg, `No results found for "${query}".`);
