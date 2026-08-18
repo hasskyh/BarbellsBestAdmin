@@ -14,6 +14,7 @@ import { recordName } from './lib/names.js';
 import { recordGroupName } from './lib/groupNames.js';
 import { config } from './lib/config.js';
 import { getAuthorId, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
+import { isAnnouncementGroup, primeGroupFacts } from './lib/community.js';
 
 loadEnvFile(fromRoot('.env'));
 
@@ -123,9 +124,16 @@ async function handleMessage(sock, botJid, msg) {
 
     if (!isGroupJid(jid)) return;
 
-    for (const filter of leadingFilters) {
-        const result = await runFilter(filter, ctx);
-        if (result?.stop) return;
+    // A community's announcement chat is the admins' broadcast channel, so
+    // every filter sits it out — moderating it would only ever mean policing
+    // the people running the community. Commands still work there.
+    const skipFilters = await isAnnouncementGroup(sock, jid);
+
+    if (!skipFilters) {
+        for (const filter of leadingFilters) {
+            const result = await runFilter(filter, ctx);
+            if (result?.stop) return;
+        }
     }
 
     let matched = false;
@@ -141,8 +149,10 @@ async function handleMessage(sock, botJid, msg) {
         await runCommand(gifCommand, ctx);
     }
 
-    for (const filter of trailingFilters) {
-        await runFilter(filter, ctx);
+    if (!skipFilters) {
+        for (const filter of trailingFilters) {
+            await runFilter(filter, ctx);
+        }
     }
 }
 
@@ -162,6 +172,8 @@ async function connect() {
     // Group subjects don't ride along on every message the way pushName
     // does for a sender's own name — these only fire on creation/rename, so
     // prime the cache with everything the bot's currently in once connected
+    // (the same sweep also seeds which groups are community announcement
+    // chats, see lib/community.js)
     sock.ev.on('groups.upsert', (groups) => {
         for (const group of groups) recordGroupName(group.id, group.subject);
     });
@@ -181,7 +193,9 @@ async function connect() {
         if (connection === 'open') {
             botJid = jidNormalizedUser(sock.user.id);
             console.log(`Spam Moderation Bot is online! (${botJid})`);
-            sock.groupFetchAllParticipating().catch((err) => console.error('Failed to prime group name cache:', err));
+            sock.groupFetchAllParticipating()
+                .then(primeGroupFacts)
+                .catch((err) => console.error('Failed to prime the group name/community caches:', err));
         }
 
         if (connection === 'close') {
