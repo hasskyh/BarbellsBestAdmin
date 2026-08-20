@@ -10,9 +10,9 @@ export default {
         return body === '!laugh';
     },
     async handler(ctx) {
-        const { sock, msg, jid, botJid } = ctx;
+        const { sock, msg, jid } = ctx;
 
-        const quotedKey = getQuotedKey(msg, botJid);
+        const quotedKey = getQuotedKey(msg);
         if (quotedKey) {
             // Sent as a reply — one-shot laugh at the message being replied to
             await humanDelay();

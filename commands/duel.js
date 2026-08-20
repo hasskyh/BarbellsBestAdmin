@@ -1,3 +1,4 @@
+import { isBot } from '../lib/botIdentity.js';
 import { clearTimers, endDuel, getDuel, startDuel, trackTimer } from '../lib/duels.js';
 import { withChatContext } from '../lib/logger.js';
 import { displayName } from '../lib/names.js';
@@ -49,7 +50,7 @@ export default {
         }
         // The bot's own messages never come back through the filters, so it
         // could never !shoot — it would lose every duel by no-show
-        if (targetId === botJid) {
+        if (isBot(targetId)) {
             await reply(sock, msg, "I don't duel.");
             return;
         }
@@ -58,7 +59,7 @@ export default {
         console.log(`!duel: ${authorId} called out ${targetId} in ${jid}`);
 
         await humanDelay();
-        await reply(sock, msg, `🤠 @${authorId.split('@')[0]} has called out @${targetId.split('@')[0]}.\nReply !duel to accept.`, {
+        await reply(sock, msg, `@${authorId.split('@')[0]} has called out @${targetId.split('@')[0]}.\nReply !duel to accept.`, {
             mentions: [authorId, targetId]
         });
 
@@ -92,7 +93,7 @@ async function acceptChallenge(ctx, duel) {
 
     await humanDelay();
     await sock.sendMessage(jid, {
-        text: `It's high noon: @${challengerId.split('@')[0]} vs @${authorId.split('@')[0]}.\nBack to back, 60 seconds. Nobody shoots until I say FIRE`,
+        text: `It's high noon: @${challengerId.split('@')[0]} vs @${authorId.split('@')[0]}.\n60 seconds. READY.`,
         mentions: [challengerId, authorId]
     });
 
@@ -115,7 +116,10 @@ async function callFire(sock, jid, duel) {
         endDuel(jid);
         console.log(`!duel: nobody fired in ${jid} within ${SHOOT_WINDOW_MS}ms`);
         try {
-            await sock.sendMessage(jid, { text: 'Neither of you fired. Cowards.' });
+            // Someone may have fired and missed rather than never firing at all
+            await sock.sendMessage(jid, { text: duel.missedBy.size
+                ? 'No hits. Nothing settled here.'
+                : 'Neither of you fired. Cowards.' });
         } catch (err) {
             console.error('Failed to announce a duel no-show:', err);
         }

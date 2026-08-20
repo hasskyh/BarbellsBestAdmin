@@ -19,7 +19,7 @@ export default {
             '!remindme <number> <seconds/minutes/hours/days> [message]: set a reminder',
             '!downvote: reacts 👎 to the owner\'s last 3 messages',
             '!liv <sentence>: reply to someone to queue it; each message they send after has a 1/20 chance of firing it as "<sentence> 👍" (stacks)',
-            '!duel: reply to someone to call them out; they reply !duel to accept, then !shoot when the bot says FIRE. Loser sits out 10 seconds',
+            '!duel: reply to someone to call them out; they reply !duel to accept, then !shoot when the bot says FIRE. winner picks how long the loser sits out',
             '!laugh: react 😂 to the message you\'re replying to, or toggle auto-react mode if sent standalone',
             '!pester: reply to someone to start pestering them with random lines',
             '!<anything else>: searches for a gif matching your words'

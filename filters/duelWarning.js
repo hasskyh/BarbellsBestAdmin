@@ -11,21 +11,13 @@ const WARNING_CHANCE = 0.25;
 // that matter are the two !shoots racing each other.
 export default {
     name: 'duelWarning',
-    // Reactive/passive like the rest of the trailing filters: runs after
-    // commands, gates nothing. Being after commands is what keeps it from
-    // shouting over a shot — !shoot resolves the duel first, so there's no
-    // countdown left to warn about by the time this runs.
-    order: 94,
+    order: 96,
     configKey: 'duel',
     async run(ctx) {
         const { sock, jid, authorId } = ctx;
         const duel = getDuel(jid);
         if (duel?.state !== 'countdown') return;
 
-        // Bystanders only: the duellists are the ones being cleared away from,
-        // not warned. This is also what keeps the bot from shouting at the
-        // acceptance message — that's the target's own !duel, the very message
-        // that flips the state to countdown, and trailing filters run on it.
         if (isParticipant(duel, authorId)) return;
 
         if (Math.random() >= WARNING_CHANCE) return;

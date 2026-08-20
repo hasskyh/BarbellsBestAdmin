@@ -1,3 +1,4 @@
+import { isBot } from '../lib/botIdentity.js';
 import { activePesters, saveRuntimeState } from '../lib/state.js';
 import { getQuotedAuthor, reply } from '../lib/wa.js';
 
@@ -24,7 +25,7 @@ export default {
         // The bot's own messages never get dispatched back through the
         // filters (see index.js), so pestering it would just sit dead
         // forever — refuse outright rather than leave inert clutter.
-        if (targetId === botJid) {
+        if (isBot(targetId)) {
             await reply(sock, msg, "Can't pester the bot itself.");
             return;
         }

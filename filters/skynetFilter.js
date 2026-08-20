@@ -1,3 +1,4 @@
+import { isBot } from '../lib/botIdentity.js';
 import { getMentionedJids } from '../lib/wa.js';
 import { sendRandomMedia } from '../lib/mediaReaction.js';
 import { humanDelay } from '../lib/time.js';
@@ -17,7 +18,7 @@ export default {
     configKey: 'skynet',
     async run(ctx) {
         const { sock, msg, jid, botJid, body } = ctx;
-        const mentioned = SKYNET_REGEX.test(body) || getMentionedJids(msg).includes(botJid);
+        const mentioned = SKYNET_REGEX.test(body) || getMentionedJids(msg).some(isBot);
         if (!mentioned) return;
 
         console.log(`Skynet mention detected in ${jid}`);

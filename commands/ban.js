@@ -1,3 +1,4 @@
+import { isBot } from '../lib/botIdentity.js';
 import { removeFromCommunity } from '../lib/community.js';
 import { isOwner, isSuperuserTier, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { humanDelay } from '../lib/time.js';
@@ -34,7 +35,7 @@ export default {
             await reply(sock, msg, "Can't ban the owner.");
             return;
         }
-        if (targetId === botJid) {
+        if (isBot(targetId)) {
             await reply(sock, msg, "Can't ban the bot itself.");
             return;
         }

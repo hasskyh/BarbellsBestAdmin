@@ -1,3 +1,4 @@
+import { isBot } from '../lib/botIdentity.js';
 import { isOwner, isSuperuserTier } from '../lib/permissions.js';
 import { shushedChats, shushedUsers, saveRuntimeState } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
@@ -56,7 +57,7 @@ export default {
                 await reply(sock, msg, "Can't shush the owner.");
                 return;
             }
-            if (targetId === botJid) {
+            if (isBot(targetId)) {
                 await reply(sock, msg, "Can't shush the bot itself.");
                 return;
             }

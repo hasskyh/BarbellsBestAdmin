@@ -14,6 +14,7 @@ import { recordName } from './lib/names.js';
 import { recordGroupName } from './lib/groupNames.js';
 import { config } from './lib/config.js';
 import { isOwner } from './lib/permissions.js';
+import { setBotIdentity } from './lib/botIdentity.js';
 import { getAuthorId, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
 import { isAnnouncementGroup, primeGroupFacts } from './lib/community.js';
 
@@ -211,6 +212,9 @@ async function connect() {
 
         if (connection === 'open') {
             botJid = jidNormalizedUser(sock.user.id);
+            // Both of the bot's jids, so isBot() recognises it in lid-addressed
+            // groups too — see lib/botIdentity.js
+            setBotIdentity(sock.user);
             console.log(`Spam Moderation Bot is online! (${botJid})`);
             sock.groupFetchAllParticipating()
                 .then(primeGroupFacts)

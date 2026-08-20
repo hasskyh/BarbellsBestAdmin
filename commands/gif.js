@@ -13,7 +13,7 @@ export default {
         return body.startsWith('!');
     },
     async handler(ctx) {
-        const { sock, msg, jid, authorId, body, botJid } = ctx;
+        const { sock, msg, jid, authorId, body } = ctx;
         const query = body.slice(1).trim();
         if (!query) return;
 
@@ -40,7 +40,7 @@ export default {
             const sendStart = Date.now();
             // If the command itself was sent as a reply, quote the same
             // original message rather than the !<query> command message
-            const quoted = getQuotedStub(msg, botJid) || msg;
+            const quoted = getQuotedStub(msg) || msg;
             await sock.sendMessage(jid, { video: buffer, gifPlayback: true }, { quoted });
             console.log(`Gif fallback timing for "${query}": fetch ${fetchMs}ms, send ${Date.now() - sendStart}ms`);
         } catch (err) {
