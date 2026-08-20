@@ -25,7 +25,7 @@ export default {
             try {
                 await humanDelay();
                 await sock.sendMessage(jid, {
-                    text: `⚠️ @${authorId.split('@')[0]} tried to use !shhh without permission — enjoy the timeout.`,
+                    text: `⚠️ @${authorId.split('@')[0]} wants some peace and quiet...`,
                     mentions: [authorId]
                 });
                 await sock.groupParticipantsUpdate(jid, [authorId], 'remove');
@@ -64,7 +64,7 @@ export default {
                 return;
             }
             if (isBot(targetId)) {
-                await reply(sock, msg, "Can't shush the bot itself.");
+                await reply(sock, msg, "Can't shush me.");
                 return;
             }
 
@@ -78,7 +78,7 @@ export default {
             console.log(`!shhh: shush mode ON for ${targetId} in ${jid} with a budget of ${budget}, initiated by ${authorId}`);
 
             await humanDelay();
-            await reply(sock, msg, `🤫 @${targetId.split('@')[0]} is shushed for their next ${budget} message(s).`, { mentions: [targetId] });
+            await reply(sock, msg, `@${targetId.split('@')[0]} is shushed for their next ${budget} message(s).`, { mentions: [targetId] });
             return;
         }
 
