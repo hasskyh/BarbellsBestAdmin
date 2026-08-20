@@ -1,4 +1,5 @@
 import { isBot } from '../lib/botIdentity.js';
+import { phoneJidFor } from '../lib/lidMapping.js';
 import { isOwner, isSuperuserTier } from '../lib/permissions.js';
 import { shushedChats, shushedUsers, saveRuntimeState } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
@@ -31,9 +32,14 @@ export default {
                 console.log(`!shhh: non-superuser ${authorId} kicked for ${kickMs}ms after trying to use it without permission`);
 
                 setTimeout(async () => {
+                    // By lid, adding answers 500 — see lib/lidMapping.js
+                    const addBackJid = phoneJidFor(authorId) ?? authorId;
                     try {
-                        await sock.groupParticipantsUpdate(jid, [authorId], 'add');
-                        console.log(`!shhh: added ${authorId} back after their timeout`);
+                        const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
+                        if (result?.status !== '200') {
+                            console.error(`!shhh: adding ${addBackJid} back returned status ${result?.status ?? 'unknown'}`);
+                        }
+                        console.log(`!shhh: added ${authorId} back as ${addBackJid} after their timeout`);
                     } catch (err) {
                         console.error('Failed to add participant back after !shhh timeout kick:', err);
                     }

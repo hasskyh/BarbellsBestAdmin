@@ -104,7 +104,7 @@ export default {
         // The winner names the sentence — filters/duelSentence.js picks up
         // their number from here
         await humanDelay();
-        await sock.sendMessage(jid, { text: `On a scale from 0-${MAX_SENTENCE_SECONDS}, how much do you want this person gone?` });
+        await sock.sendMessage(jid, { text: `On a scale from 0-${MAX_SENTENCE_SECONDS}, how much do you want this person dead?` });
 
         trackTimer(duel, setTimeout(() => withChatContext(jid, async () => {
             if (getDuel(jid) !== duel || duel.state !== 'sentencing') return;

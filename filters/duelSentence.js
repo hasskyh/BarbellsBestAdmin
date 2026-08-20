@@ -1,4 +1,5 @@
 import { endDuel, getDuel, MAX_SENTENCE_SECONDS } from '../lib/duels.js';
+import { phoneJidFor } from '../lib/lidMapping.js';
 import { withChatContext } from '../lib/logger.js';
 import { displayName } from '../lib/names.js';
 import { humanDelay } from '../lib/time.js';
@@ -53,9 +54,15 @@ export default {
         }
 
         setTimeout(() => withChatContext(jid, async () => {
+            // Adding is really "invite this phone number" — by lid WhatsApp
+            // answers 500 and the loser never comes back (lib/lidMapping.js)
+            const addBackJid = phoneJidFor(loserId) ?? loserId;
             try {
-                await sock.groupParticipantsUpdate(jid, [loserId], 'add');
-                console.log(`Duel sentence served: added ${loserId} back after ${seconds}s`);
+                const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
+                if (result?.status !== '200') {
+                    console.error(`Adding ${addBackJid} back returned status ${result?.status ?? 'unknown'}`);
+                }
+                console.log(`Duel sentence served: added ${loserId} back as ${addBackJid} after ${seconds}s`);
             } catch (err) {
                 console.error('Failed to add the sentenced duel loser back:', err);
             }

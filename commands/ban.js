@@ -1,14 +1,14 @@
 import { isBot } from '../lib/botIdentity.js';
-import { removeFromCommunity } from '../lib/community.js';
 import { isOwner, isSuperuserTier, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { humanDelay } from '../lib/time.js';
 import { reply, resolveRequiredReplyTarget } from '../lib/wa.js';
 
-// Manual counterpart to what firstMessageFilter does automatically: throw
-// someone out of the whole community rather than the one chat. Nothing is
-// persisted — there's no banlist and no rejoin enforcement, so an invite link
-// still gets them back in (at which point they're an unvetted first-message
-// sender again, and the link/keyword filters apply as normal).
+// A superuser kick, scoped to the chat it's used in. Nothing is persisted —
+// there's no banlist and no rejoin enforcement, so an invite link still gets
+// them back in (at which point they're an unvetted first-message sender again,
+// and the link/keyword filters apply as normal). Community-wide removal is
+// firstMessageFilter's alone: scammers are unwelcome everywhere, whereas this
+// is for chat-level housekeeping.
 export default {
     name: 'ban',
     scope: 'group',
@@ -25,7 +25,7 @@ export default {
 
         const targetId = resolveRequiredReplyTarget(msg);
         if (!targetId) {
-            await reply(sock, msg, 'Usage: reply to a message with !ban to remove that person from the whole community.');
+            await reply(sock, msg, 'Usage: reply to a message with !ban to remove that person from this group.');
             return;
         }
 
@@ -40,15 +40,20 @@ export default {
             return;
         }
 
+        // This group only, deliberately: community-scoped removal is reserved
+        // for the scam filter, where the person is unwelcome everywhere. A
+        // superuser kicking a mate out of one chat shouldn't cost them the
+        // whole community — especially since adding somebody back is the
+        // fragile half of the operation.
         await humanDelay();
-        const scope = await removeFromCommunity(sock, jid, targetId);
+        const [result] = await sock.groupParticipantsUpdate(jid, [targetId], 'remove');
+        if (result?.status !== '200') {
+            console.error(`!ban: removing ${targetId} from ${jid} returned status ${result?.status ?? 'unknown'}`);
+        }
 
         await humanDelay();
-        await reply(sock, msg, scope === 'community'
-            ? `🔨 @${targetId.split('@')[0]} removed from the community.`
-            : `🔨 @${targetId.split('@')[0]} removed from this group — community-wide removal wasn't available (see the log).`,
-            { mentions: [targetId] });
+        await reply(sock, msg, `🔨 @${targetId.split('@')[0]} removed from this group.`, { mentions: [targetId] });
 
-        console.log(`!ban: ${authorId} banned ${targetId} (${scope === 'community' ? 'community-wide' : 'this group only'})`);
+        console.log(`!ban: ${authorId} banned ${targetId} from ${jid}`);
     }
 };

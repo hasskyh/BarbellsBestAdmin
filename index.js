@@ -15,7 +15,8 @@ import { recordGroupName } from './lib/groupNames.js';
 import { config } from './lib/config.js';
 import { isOwner } from './lib/permissions.js';
 import { setBotIdentity } from './lib/botIdentity.js';
-import { getAuthorId, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
+import { getAuthorId, getAuthorPn, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
+import { recordLidMapping } from './lib/lidMapping.js';
 import { isAnnouncementGroup, primeGroupFacts } from './lib/community.js';
 
 loadEnvFile(fromRoot('.env'));
@@ -258,6 +259,10 @@ async function connect() {
             if (msg.key.fromMe) continue;
 
             recordName(getAuthorId(msg), msg.pushName);
+            // Cheap to do here and nowhere else to get it: some operations
+            // (adding somebody, community removals) only work on the
+            // phone-number jid — see lib/lidMapping.js
+            recordLidMapping(getAuthorId(msg), getAuthorPn(msg));
 
             // Handled independently per message rather than awaited in
             // sequence, so a slow command (or one waiting on a rate-limited

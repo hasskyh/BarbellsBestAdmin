@@ -32,7 +32,7 @@ export default {
                 'Superuser commands:',
                 '!adminme: grants admin tier',
                 '!unadmin: revokes admin status',
-                '!ban: reply to someone to remove them from the whole community',
+                '!ban: reply to someone to remove them from this group',
                 '!delete: delete message',
                 "!shhh (+ more h's): mutes the chat by removing messages. A longer command gives you a longer silence. Reply to someone with it to shush only them.",
                 '!speak: turns shush mode off',
