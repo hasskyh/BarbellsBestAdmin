@@ -3,14 +3,14 @@ import { displayGroupName } from '../lib/groupNames.js';
 import { displayName } from '../lib/names.js';
 import { isOwner, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { reminders } from '../lib/reminders.js';
-import { activePesters, isFunnyMode, livQueues, shushedChats } from '../lib/state.js';
+import { activePesters, isFunnyMode, livQueues, shushedChats, shushedUsers } from '../lib/state.js';
 import { reply } from '../lib/wa.js';
 
 function listOrNone(items, formatItem) {
     return items.length ? items.map(formatItem).join('\n') : 'none';
 }
 
-// livQueues/activePesters keys are "${chatJid}:${targetId}" — resolve both halves
+// livQueues/activePesters/shushedUsers keys are "${chatJid}:${targetId}" — resolve both halves
 function formatChatPersonKey(key) {
     const [chatId, personId] = key.split(':');
     return `${displayGroupName(chatId)}: ${displayName(personId)}`;
@@ -30,6 +30,11 @@ export default {
         const shushLines = listOrNone(
             [...shushedChats.entries()],
             ([chatId, s]) => `- ${displayGroupName(chatId)}: budget ${s.budget}, started by ${displayName(s.initiatorId)}`
+        );
+
+        const shushedPersonLines = listOrNone(
+            [...shushedUsers.entries()],
+            ([key, s]) => `- ${formatChatPersonKey(key)}: budget ${s.budget}, started by ${displayName(s.initiatorId)}`
         );
 
         const livLines = listOrNone(
@@ -52,6 +57,9 @@ export default {
             '',
             `Shushed chats (${shushedChats.size}):`,
             shushLines,
+            '',
+            `Shushed people (${shushedUsers.size}):`,
+            shushedPersonLines,
             '',
             `Liv queues (${livQueues.size}):`,
             livLines,

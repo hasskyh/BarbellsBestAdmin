@@ -33,7 +33,7 @@ export default {
                 '!unadmin: revokes admin status',
                 '!ban: reply to someone to remove them from the whole community',
                 '!delete: delete message',
-                "!shhh (+ more h's): mutes the chat by removing messages. A longer command gives you a longer silence.",
+                "!shhh (+ more h's): mutes the chat by removing messages. A longer command gives you a longer silence. Reply to someone with it to shush only them.",
                 '!speak: turns shush mode off',
                 '!ping: bot status, config, and reminders',
                 '!unliv: stop !living',

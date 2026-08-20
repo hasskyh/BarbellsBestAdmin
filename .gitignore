@@ -25,6 +25,3 @@ topics.json
 # Logs
 bot.log
 
-# Personal sticker used by !kys — not something to publish publicly.
-# Remove this line if you'd rather have it included.
-assets/kys.webp
