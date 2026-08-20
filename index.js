@@ -236,7 +236,7 @@ async function connect() {
 
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             if (statusCode === DisconnectReason.loggedOut) {
-                console.error('Session logged out — delete the auth/ folder and restart to re-pair with a new QR code.');
+                console.error('Session logged out — delete the auth/ folder and restart to re-pair with a new QR code.', lastDisconnect?.error);
 
                 // Hold the process open rather than letting it fall off the end
                 // of the event loop. With no socket and no reconnect there is

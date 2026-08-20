@@ -1,5 +1,4 @@
 import { endDuel, getDuel, MAX_SENTENCE_SECONDS } from '../lib/duels.js';
-import { phoneJidFor } from '../lib/lidMapping.js';
 import { withChatContext } from '../lib/logger.js';
 import { displayName } from '../lib/names.js';
 import { humanDelay } from '../lib/time.js';
@@ -68,17 +67,32 @@ export default {
         }
 
         setTimeout(() => withChatContext(jid, async () => {
-            // Adding is really "invite this phone number" — by lid WhatsApp
-            // answers 500 and the loser never comes back (lib/lidMapping.js)
-            const addBackJid = phoneJidFor(loserId) ?? loserId;
+            // By lid, deliberately. Adding by phone-number jid in a
+            // lid-addressed group makes WhatsApp terminate the whole session
+            // (a 401 within milliseconds of the add, twice on 2026-08-20) —
+            // see the warning in lib/lidMapping.js. By lid the add usually
+            // fails with a survivable 500 instead, so the invite link below is
+            // the realistic way back in.
+            let added = false;
             try {
-                const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
-                if (result?.status !== '200') {
-                    console.error(`Adding ${addBackJid} back returned status ${result?.status ?? 'unknown'}`);
-                }
-                console.log(`Duel sentence served: added ${loserId} back as ${addBackJid} after ${seconds}s`);
+                const [result] = await sock.groupParticipantsUpdate(jid, [loserId], 'add');
+                added = result?.status === '200';
+                console.log(`Duel sentence served: adding ${loserId} back after ${seconds}s returned ${result?.status ?? 'unknown'}`);
             } catch (err) {
                 console.error('Failed to add the sentenced duel loser back:', err);
+            }
+            if (added) return;
+
+            // WhatsApp won't let the bot pull them back in, so hand them the
+            // door instead — they can rejoin themselves
+            try {
+                const code = await sock.groupInviteCode(jid);
+                await sock.sendMessage(jid, {
+                    text: `@${loserId.split('@')[0]} you can come back now: https://chat.whatsapp.com/${code}`,
+                    mentions: [loserId]
+                });
+            } catch (err) {
+                console.error('Failed to post an invite link for the duel loser:', err);
             }
         }), seconds * 1000);
 
