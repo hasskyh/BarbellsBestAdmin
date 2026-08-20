@@ -228,6 +228,16 @@ async function connect() {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             if (statusCode === DisconnectReason.loggedOut) {
                 console.error('Session logged out — delete the auth/ folder and restart to re-pair with a new QR code.');
+
+                // Hold the process open rather than letting it fall off the end
+                // of the event loop. With no socket and no reconnect there is
+                // nothing left to keep Node alive, so it exits, pm2 restarts it,
+                // and it logs in again with the same dead credentials every few
+                // seconds — 73 times over on 2026-08-20. Nothing here can mend a
+                // logged-out session (it needs a person and the phone), so idle
+                // quietly instead of hammering WhatsApp's login endpoint, which
+                // is exactly the traffic that gets an account flagged.
+                setInterval(() => {}, 1 << 30); // deliberately not unref'd
             } else {
                 console.error(`Connection closed (status ${statusCode ?? 'unknown'}), reconnecting...`, lastDisconnect?.error);
                 connect().catch((err) => console.error('Failed to reconnect:', err));

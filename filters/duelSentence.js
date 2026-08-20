@@ -47,10 +47,24 @@ export default {
         // Announced before the removal, so the loser reads their sentence
         await sock.sendMessage(jid, { text: `${displayName(loserId)} has been banned for ${seconds} seconds.` });
 
+        // Whether the removal actually happened decides everything after it. In
+        // a chat where the bot isn't an admin this fails (WhatsApp answers 500,
+        // its catch-all for "no"), and without checking, the bot announced a
+        // ban that never happened and then "added back" somebody who had never
+        // left — which is its own error, a 409.
+        let removed = false;
         try {
-            await sock.groupParticipantsUpdate(jid, [loserId], 'remove');
+            const [result] = await sock.groupParticipantsUpdate(jid, [loserId], 'remove');
+            removed = result?.status === '200';
+            if (!removed) console.error(`Removing ${loserId} returned status ${result?.status ?? 'unknown'}`);
         } catch (err) {
             console.error(`Failed to remove ${displayName(loserId)}:`, err);
+        }
+
+        if (!removed) {
+            await humanDelay();
+            await sock.sendMessage(jid, { text: `...or they would have been, if I could throw anyone out of here. Not an admin. ${displayName(loserId)} lives.` });
+            return { stop: true };
         }
 
         setTimeout(() => withChatContext(jid, async () => {
