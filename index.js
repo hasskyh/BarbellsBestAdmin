@@ -35,6 +35,14 @@ const MAX_BACKLOG_AGE_MS = 100_000;
 const MAX_TRACKED_MESSAGE_IDS = 2000;
 const processedMessageIds = new Set();
 
+// Reconnect pacing. Doubling from a second up to half a minute, reset by a
+// connection that actually opens, so a one-off drop still comes back promptly
+// while a persistent refusal stops being a hot loop.
+const RECONNECT_BASE_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
+const CONFLICT_RETRY_MS = 30_000; // 440: another client holds the session
+let reconnectAttempts = 0;
+
 function alreadyProcessed(id) {
     if (processedMessageIds.has(id)) return true;
     processedMessageIds.add(id);
@@ -216,6 +224,7 @@ async function connect() {
             // Both of the bot's jids, so isBot() recognises it in lid-addressed
             // groups too — see lib/botIdentity.js
             setBotIdentity(sock.user);
+            reconnectAttempts = 0; // a real connection clears the backoff
             console.log(`Spam Moderation Bot is online! (${botJid})`);
             sock.groupFetchAllParticipating()
                 .then(primeGroupFacts)
@@ -238,9 +247,25 @@ async function connect() {
                 // quietly instead of hammering WhatsApp's login endpoint, which
                 // is exactly the traffic that gets an account flagged.
                 setInterval(() => {}, 1 << 30); // deliberately not unref'd
+            } else if (statusCode === DisconnectReason.connectionReplaced) {
+                // 440: something else logged in with these same credentials and
+                // took the session. Reconnecting straight away boots the other
+                // client, which reconnects and boots this one, and the pair spin
+                // against each other about once a second — which is what a stray
+                // `node index.js` left running alongside the pm2 service did on
+                // 2026-08-20. Back off hard and name the cause; whichever copy is
+                // meant to survive can hold the session while the other waits.
+                console.error(`Connection replaced — another client is using these credentials (check for a second bot process). Waiting ${CONFLICT_RETRY_MS}ms.`);
+                setTimeout(() => connect().catch((err) => console.error('Failed to reconnect:', err)), CONFLICT_RETRY_MS);
             } else {
-                console.error(`Connection closed (status ${statusCode ?? 'unknown'}), reconnecting...`, lastDisconnect?.error);
-                connect().catch((err) => console.error('Failed to reconnect:', err));
+                // Backed off rather than immediate: a close that repeats (a
+                // conflict, a network partition, WhatsApp refusing us) otherwise
+                // becomes a hot reconnect loop that hammers the server and buries
+                // the log under one line per second.
+                const delayMs = Math.min(RECONNECT_BASE_MS * 2 ** reconnectAttempts, RECONNECT_MAX_MS);
+                reconnectAttempts++;
+                console.error(`Connection closed (status ${statusCode ?? 'unknown'}), reconnecting in ${delayMs}ms...`, lastDisconnect?.error);
+                setTimeout(() => connect().catch((err) => console.error('Failed to reconnect:', err)), delayMs);
             }
         }
     });
