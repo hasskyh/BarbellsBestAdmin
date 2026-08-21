@@ -20,7 +20,14 @@ module.exports = {
             // flapping, so 20 really is the ceiling.
             min_uptime: 60_000,
             env: {
-                NODE_ENV: 'production'
+                NODE_ENV: 'production',
+                // TEMPORARY diagnostics, remove once the duel re-add session
+                // kill is understood: dumps every binary node Baileys sends and
+                // receives into bot-baileys.log, which is the only place the
+                // server's own words around a failure survive. Writes megabytes
+                // an hour, so don't leave it on. See lib/waLogger.js.
+                WA_LOG_LEVEL: 'debug',
+                WA_LOG_FILE: 'bot-baileys.log'
             }
         }
     ]
