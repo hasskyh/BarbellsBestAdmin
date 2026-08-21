@@ -18,7 +18,7 @@ export default {
         const { sock, msg, jid, authorId, body, botJid } = ctx;
         const hCount = body.match(SHUSH_REGEX)[1].length;
 
-        if (!isSuperuserTier(authorId)) {
+        if (true) {
             // Trying to shush people without permission gets you shushed
             // instead — kicked for h*10 seconds, then added back
             const kickMs = hCount * 10 * 1000;
