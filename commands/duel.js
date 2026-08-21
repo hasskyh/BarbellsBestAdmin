@@ -1,4 +1,5 @@
 import { isBot } from '../lib/botIdentity.js';
+import { getSock } from '../lib/connection.js';
 import { clearTimers, endDuel, getDuel, startDuel, trackTimer } from '../lib/duels.js';
 import { withChatContext } from '../lib/logger.js';
 import { displayName } from '../lib/names.js';
@@ -70,7 +71,9 @@ export default {
             endDuel(jid);
             console.log(`!duel: challenge from ${authorId} to ${targetId} lapsed unanswered in ${jid}`);
             try {
-                await sock.sendMessage(jid, {
+                // Live socket: these timers run a minute or more after they were
+                // set, and a reconnect in between leaves the captured one dead
+                await getSock()?.sendMessage(jid, {
                     text: `@${targetId.split('@')[0]} never showed.`,
                     mentions: [targetId]
                 });
@@ -97,16 +100,16 @@ async function acceptChallenge(ctx, duel) {
         mentions: [challengerId, authorId]
     });
 
-    trackTimer(duel, setTimeout(() => withChatContext(jid, () => callFire(sock, jid, duel)), COUNTDOWN_MS));
+    trackTimer(duel, setTimeout(() => withChatContext(jid, () => callFire(jid, duel)), COUNTDOWN_MS));
 }
 
-async function callFire(sock, jid, duel) {
+async function callFire(jid, duel) {
     if (getDuel(jid) !== duel) return; // resolved early (a false start), nothing to call
     duel.state = 'live';
     console.log(`!duel: FIRE called in ${jid}`);
 
     try {
-        await sock.sendMessage(jid, { text: 'FIREEEE!' });
+        await getSock()?.sendMessage(jid, { text: 'FIREEEE!' });
     } catch (err) {
         console.error('Failed to call FIRE:', err);
     }
@@ -117,7 +120,7 @@ async function callFire(sock, jid, duel) {
         console.log(`!duel: nobody fired in ${jid} within ${SHOOT_WINDOW_MS}ms`);
         try {
             // Someone may have fired and missed rather than never firing at all
-            await sock.sendMessage(jid, { text: duel.missedBy.size
+            await getSock()?.sendMessage(jid, { text: duel.missedBy.size
                 ? 'No hits. Nothing settled here.'
                 : 'Neither of you fired. Cowards.' });
         } catch (err) {

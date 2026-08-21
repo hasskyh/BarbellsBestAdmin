@@ -1,3 +1,4 @@
+import { getSock } from '../lib/connection.js';
 import { endDuel, getDuel, MAX_SENTENCE_SECONDS } from '../lib/duels.js';
 import { phoneJidFor } from '../lib/lidMapping.js';
 import { displayName } from '../lib/names.js';
@@ -57,8 +58,18 @@ export default {
 
             setTimeout(async () => {
                 const addBackJid = phoneJidFor(loserId) ?? loserId;
+                // Read the socket at fire time rather than closing over the one
+                // that was current when the sentence was passed: a reconnect in
+                // between replaces the instance, and the old one is dead —
+                // "Connection Closed" is what that looks like. Same reasoning as
+                // lib/reminders.js.
+                const live = getSock();
+                if (!live) {
+                    console.error(`No live socket to add ${addBackJid} back with`);
+                    return;
+                }
                 try {
-                    const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
+                    const [result] = await live.groupParticipantsUpdate(jid, [addBackJid], 'add');
                     console.log(`Duel: adding ${loserId} back as ${addBackJid} after ${seconds}s returned ${result?.status ?? 'unknown'}`);
                 } catch (err) {
                     console.error('Failed to add the duel loser back:', err);

@@ -1,3 +1,4 @@
+import { getSock } from '../lib/connection.js';
 import { clearTimers, endDuel, getDuel, isParticipant, opponentOf, trackTimer, MAX_SENTENCE_SECONDS } from '../lib/duels.js';
 import { withChatContext } from '../lib/logger.js';
 import { displayName } from '../lib/names.js';
@@ -111,7 +112,8 @@ export default {
             endDuel(jid);
             console.log(`!shoot: ${winnerId} never named a sentence in ${jid} — ${loserId} walks`);
             try {
-                await sock.sendMessage(jid, { text: `No answer. ${displayName(loserId)} walks free.` });
+                // Live socket — a minute has passed since this was scheduled
+                await getSock()?.sendMessage(jid, { text: `No answer. ${displayName(loserId)} walks free.` });
             } catch (err) {
                 console.error('Failed to announce a lapsed duel sentence:', err);
             }

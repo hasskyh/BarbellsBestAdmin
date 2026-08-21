@@ -1,4 +1,5 @@
 import { isBot } from '../lib/botIdentity.js';
+import { getSock } from '../lib/connection.js';
 import { phoneJidFor } from '../lib/lidMapping.js';
 import { isOwner, isSuperuserTier } from '../lib/permissions.js';
 import { shushedChats, shushedUsers, saveRuntimeState } from '../lib/state.js';
@@ -36,8 +37,16 @@ export default {
                     // invite link is useless to someone who was removed rather
                     // than someone who left (see lib/lidMapping.js)
                     const addBackJid = phoneJidFor(authorId) ?? authorId;
+                    // Live socket, not the captured one: !shhhhh is 50 seconds
+                    // and more h's is longer, so this timer can easily outlive a
+                    // reconnect (see lib/connection.js)
+                    const live = getSock();
+                    if (!live) {
+                        console.error(`!shhh: no live socket to add ${addBackJid} back with`);
+                        return;
+                    }
                     try {
-                        const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
+                        const [result] = await live.groupParticipantsUpdate(jid, [addBackJid], 'add');
                         console.log(`!shhh: adding ${authorId} back as ${addBackJid} after their timeout returned ${result?.status ?? 'unknown'}`);
                     } catch (err) {
                         console.error('Failed to add participant back after !shhh timeout kick:', err);
