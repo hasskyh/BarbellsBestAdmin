@@ -1,7 +1,7 @@
 import { getSock } from '../lib/connection.js';
 import { endDuel, getDuel, MAX_SENTENCE_SECONDS } from '../lib/duels.js';
-import { phoneJidFor } from '../lib/lidMapping.js';
 import { displayName } from '../lib/names.js';
+import { shushedUsers, saveRuntimeState } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
 
 // The winner's answer to "how much do you want this person gone?" — a bare
@@ -44,48 +44,33 @@ export default {
             return { stop: true };
         }
 
-        // Deliberately the same shape as the !sh kick in commands/shhh.js,
-        // which does the same remove-then-add and has never once killed the
-        // session: one try block around the announcement, the removal and the
-        // scheduling; a plain setTimeout for the add with no chat-context
-        // wrapper; the result read but not branched on. If a duel still dies
-        // with the two written this similarly, the difference isn't in the code.
-        try {
-            await humanDelay();
-            await sock.sendMessage(jid, { text: `${displayName(loserId)} has been banned for ${seconds} seconds.` });
-            await sock.groupParticipantsUpdate(jid, [loserId], 'remove');
-            console.log(`Duel sentence: removed ${loserId} from ${jid} for ${seconds}s`);
+        // Silence rather than removal. Removing and re-adding is what kept
+        // killing the session — see lib/lidMapping.js — and it could never work
+        // for anyone whose privacy settings forbid being added back. Deleting
+        // their messages for the same stretch costs the server nothing beyond
+        // the deletions, works on everybody, and is undone by a clock rather
+        // than by asking WhatsApp's permission.
+        //
+        // filters/shushEnforcement.js does the deleting. A timed entry there is
+        // silent: no shh quips, just the messages vanishing.
+        const stateKey = `${jid}:${loserId}`;
+        shushedUsers.set(stateKey, { until: Date.now() + seconds * 1000, initiatorId: authorId });
+        saveRuntimeState();
+        console.log(`Duel sentence: ${loserId} silenced for ${seconds}s in ${jid}`);
 
-            setTimeout(async () => {
-                const addBackJid = phoneJidFor(loserId) ?? loserId;
-                // Read the socket at fire time rather than closing over the one
-                // that was current when the sentence was passed: a reconnect in
-                // between replaces the instance, and the old one is dead —
-                // "Connection Closed" is what that looks like. Same reasoning as
-                // lib/reminders.js.
-                const live = getSock();
-                if (!live) {
-                    console.error(`No live socket to add ${addBackJid} back with`);
-                    return;
-                }
-                try {
-                    const [result] = await live.groupParticipantsUpdate(jid, [addBackJid], 'add');
-                    console.log(`Duel: adding ${loserId} back as ${addBackJid} after ${seconds}s returned ${result?.status ?? 'unknown'}`);
-                } catch (err) {
-                    console.error('Failed to add the duel loser back:', err);
-                }
-            }, seconds * 1000);
-        } catch (err) {
-            // Where a non-admin group lands: the removal throws a 500, and the
-            // sentence has already been announced, so correct it
-            console.error(`Failed to remove ${displayName(loserId)}:`, err);
-            try {
-                await humanDelay();
-                await sock.sendMessage(jid, { text: `...or they would have been, if I could throw anyone out of here. Not an admin.` });
-            } catch (sendErr) {
-                console.error('Failed to report a failed removal:', sendErr);
-            }
-        }
+        await sock.sendMessage(jid, { text: `${displayName(loserId)} has been silenced for ${seconds} seconds.` });
+
+        setTimeout(() => {
+            // Left alone if something newer has since replaced or extended it
+            const current = shushedUsers.get(stateKey);
+            if (!current || current.until > Date.now()) return;
+
+            shushedUsers.delete(stateKey);
+            saveRuntimeState();
+            console.log(`Duel sentence served: ${loserId} can speak again in ${jid}`);
+            getSock()?.sendMessage(jid, { text: `${displayName(loserId)} can speak again.` })
+                .catch((err) => console.error('Failed to announce the end of a duel silence:', err));
+        }, seconds * 1000);
 
         return { stop: true };
     }
