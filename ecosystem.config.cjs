@@ -20,16 +20,13 @@ module.exports = {
             // flapping, so 20 really is the ceiling.
             min_uptime: 60_000,
             env: {
-                NODE_ENV: 'production',
-                // TEMPORARY diagnostics, remove once the duel re-add session
-                // kill is understood. 'trace' rather than 'debug' because the
-                // raw frames are logged at trace (Socket/socket.js: "xml send" /
-                // "recv xml") — at debug you get event-buffer chatter and none
-                // of the iq exchange that would explain a failure. Note it
-                // captures message content in clear: treat bot-baileys.log as
-                // private and delete it when done. See lib/waLogger.js.
-                WA_LOG_LEVEL: 'trace',
-                WA_LOG_FILE: 'bot-baileys.log'
+                NODE_ENV: 'production'
+                // To capture Baileys' raw frames again — the only way to see
+                // what the server actually sends around a failure — set
+                // WA_LOG_LEVEL: 'trace' and WA_LOG_FILE: 'bot-baileys.log'
+                // here and redeploy. It writes megabytes an hour and records
+                // message content in clear, so take it back out afterwards.
+                // See lib/waLogger.js.
             }
         }
     ]
