@@ -1,6 +1,5 @@
 import { endDuel, getDuel, MAX_SENTENCE_SECONDS } from '../lib/duels.js';
 import { phoneJidFor } from '../lib/lidMapping.js';
-import { withChatContext } from '../lib/logger.js';
 import { displayName } from '../lib/names.js';
 import { humanDelay } from '../lib/time.js';
 
@@ -44,58 +43,38 @@ export default {
             return { stop: true };
         }
 
-        // Announced before the removal, so the loser reads their sentence
-        await sock.sendMessage(jid, { text: `${displayName(loserId)} has been banned for ${seconds} seconds.` });
-
-        // Whether the removal actually happened decides everything after it. In
-        // a chat where the bot isn't an admin this fails (WhatsApp answers 500,
-        // its catch-all for "no"), and without checking, the bot announced a
-        // ban that never happened and then "added back" somebody who had never
-        // left — which is its own error, a 409.
-        let removed = false;
+        // Deliberately the same shape as the !sh kick in commands/shhh.js,
+        // which does the same remove-then-add and has never once killed the
+        // session: one try block around the announcement, the removal and the
+        // scheduling; a plain setTimeout for the add with no chat-context
+        // wrapper; the result read but not branched on. If a duel still dies
+        // with the two written this similarly, the difference isn't in the code.
         try {
-            const [result] = await sock.groupParticipantsUpdate(jid, [loserId], 'remove');
-            removed = result?.status === '200';
-            if (!removed) console.error(`Removing ${loserId} returned status ${result?.status ?? 'unknown'}`);
-        } catch (err) {
-            console.error(`Failed to remove ${displayName(loserId)}:`, err);
-        }
-
-        if (!removed) {
             await humanDelay();
-            await sock.sendMessage(jid, { text: `...or they would have been, if I could throw anyone out of here. Not an admin. ${displayName(loserId)} lives.` });
-            return { stop: true };
+            await sock.sendMessage(jid, { text: `${displayName(loserId)} has been banned for ${seconds} seconds.` });
+            await sock.groupParticipantsUpdate(jid, [loserId], 'remove');
+            console.log(`Duel sentence: removed ${loserId} from ${jid} for ${seconds}s`);
+
+            setTimeout(async () => {
+                const addBackJid = phoneJidFor(loserId) ?? loserId;
+                try {
+                    const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
+                    console.log(`Duel: adding ${loserId} back as ${addBackJid} after ${seconds}s returned ${result?.status ?? 'unknown'}`);
+                } catch (err) {
+                    console.error('Failed to add the duel loser back:', err);
+                }
+            }, seconds * 1000);
+        } catch (err) {
+            // Where a non-admin group lands: the removal throws a 500, and the
+            // sentence has already been announced, so correct it
+            console.error(`Failed to remove ${displayName(loserId)}:`, err);
+            try {
+                await humanDelay();
+                await sock.sendMessage(jid, { text: `...or they would have been, if I could throw anyone out of here. Not an admin.` });
+            } catch (sendErr) {
+                console.error('Failed to report a failed removal:', sendErr);
+            }
         }
-
-        setTimeout(() => withChatContext(jid, async () => {
-            // By phone-number jid, which is the only form that works: every
-            // add by lid has been refused (the server answers 400 inside a
-            // 500), and every add by phone number has gone through. An invite
-            // link is no substitute — WhatsApp won't let somebody an admin
-            // removed rejoin by link. See lib/lidMapping.js for the caveat
-            // about sessions dying near an add.
-            const addBackJid = phoneJidFor(loserId) ?? loserId;
-            let added = false;
-            try {
-                const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
-                added = result?.status === '200';
-                console.log(`Duel sentence served: adding ${loserId} back as ${addBackJid} after ${seconds}s returned ${result?.status ?? 'unknown'}`);
-            } catch (err) {
-                console.error(`Failed to add ${addBackJid} back after their ${seconds}s:`, err);
-            }
-            if (added) return;
-
-            // Nothing the bot can do from here — a link won't work for someone
-            // who was removed, so ask the humans
-            try {
-                await sock.sendMessage(jid, {
-                    text: `I can't get @${loserId.split('@')[0]} back in — an admin will have to add them.`,
-                    mentions: [loserId]
-                });
-            } catch (err) {
-                console.error('Failed to report a failed re-add:', err);
-            }
-        }), seconds * 1000);
 
         return { stop: true };
     }
