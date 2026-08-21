@@ -1,4 +1,5 @@
 import { endDuel, getDuel, MAX_SENTENCE_SECONDS } from '../lib/duels.js';
+import { phoneJidFor } from '../lib/lidMapping.js';
 import { withChatContext } from '../lib/logger.js';
 import { displayName } from '../lib/names.js';
 import { humanDelay } from '../lib/time.js';
@@ -67,21 +68,32 @@ export default {
         }
 
         setTimeout(() => withChatContext(jid, async () => {
-            // No add attempt at all. In a lid-addressed group — which every
-            // group here is — adding a participant back never once worked:
-            // by lid WhatsApp answers 500, and each of the three sessions lost
-            // on 2026-08-20 died within a second of an add attempt (see
-            // lib/lidMapping.js). Since it cannot succeed, trying it only
-            // leaves a suspect in the timeline. An invite link is the way back.
-            console.log(`Duel sentence served for ${loserId} after ${seconds}s — posting an invite link rather than re-adding`);
+            // By phone-number jid, which is the only form that works: every
+            // add by lid has been refused (the server answers 400 inside a
+            // 500), and every add by phone number has gone through. An invite
+            // link is no substitute — WhatsApp won't let somebody an admin
+            // removed rejoin by link. See lib/lidMapping.js for the caveat
+            // about sessions dying near an add.
+            const addBackJid = phoneJidFor(loserId) ?? loserId;
+            let added = false;
             try {
-                const code = await sock.groupInviteCode(jid);
+                const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
+                added = result?.status === '200';
+                console.log(`Duel sentence served: adding ${loserId} back as ${addBackJid} after ${seconds}s returned ${result?.status ?? 'unknown'}`);
+            } catch (err) {
+                console.error(`Failed to add ${addBackJid} back after their ${seconds}s:`, err);
+            }
+            if (added) return;
+
+            // Nothing the bot can do from here — a link won't work for someone
+            // who was removed, so ask the humans
+            try {
                 await sock.sendMessage(jid, {
-                    text: `@${loserId.split('@')[0]} you can come back now: https://chat.whatsapp.com/${code}`,
+                    text: `I can't get @${loserId.split('@')[0]} back in — an admin will have to add them.`,
                     mentions: [loserId]
                 });
             } catch (err) {
-                console.error('Failed to post an invite link for the duel loser:', err);
+                console.error('Failed to report a failed re-add:', err);
             }
         }), seconds * 1000);
 

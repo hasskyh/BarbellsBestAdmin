@@ -1,4 +1,5 @@
 import { isBot } from '../lib/botIdentity.js';
+import { phoneJidFor } from '../lib/lidMapping.js';
 import { isOwner, isSuperuserTier } from '../lib/permissions.js';
 import { shushedChats, shushedUsers, saveRuntimeState } from '../lib/state.js';
 import { humanDelay } from '../lib/time.js';
@@ -31,16 +32,13 @@ export default {
                 console.log(`!shhh: non-superuser ${authorId} kicked for ${kickMs}ms after trying to use it without permission`);
 
                 setTimeout(async () => {
-                    // Same as the duel loser: adding somebody back can't work in
-                    // a lid-addressed group, so hand them an invite link instead
-                    // of attempting it (see lib/lidMapping.js)
+                    // Phone-number jid: adds by lid are refused outright, and an
+                    // invite link is useless to someone who was removed rather
+                    // than someone who left (see lib/lidMapping.js)
+                    const addBackJid = phoneJidFor(authorId) ?? authorId;
                     try {
-                        const code = await sock.groupInviteCode(jid);
-                        await sock.sendMessage(jid, {
-                            text: `@${authorId.split('@')[0]} timeout over: https://chat.whatsapp.com/${code}`,
-                            mentions: [authorId]
-                        });
-                        console.log(`!shhh: posted an invite link for ${authorId} after their timeout`);
+                        const [result] = await sock.groupParticipantsUpdate(jid, [addBackJid], 'add');
+                        console.log(`!shhh: adding ${authorId} back as ${addBackJid} after their timeout returned ${result?.status ?? 'unknown'}`);
                     } catch (err) {
                         console.error('Failed to add participant back after !shhh timeout kick:', err);
                     }
