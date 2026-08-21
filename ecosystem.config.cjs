@@ -22,11 +22,13 @@ module.exports = {
             env: {
                 NODE_ENV: 'production',
                 // TEMPORARY diagnostics, remove once the duel re-add session
-                // kill is understood: dumps every binary node Baileys sends and
-                // receives into bot-baileys.log, which is the only place the
-                // server's own words around a failure survive. Writes megabytes
-                // an hour, so don't leave it on. See lib/waLogger.js.
-                WA_LOG_LEVEL: 'debug',
+                // kill is understood. 'trace' rather than 'debug' because the
+                // raw frames are logged at trace (Socket/socket.js: "xml send" /
+                // "recv xml") — at debug you get event-buffer chatter and none
+                // of the iq exchange that would explain a failure. Note it
+                // captures message content in clear: treat bot-baileys.log as
+                // private and delete it when done. See lib/waLogger.js.
+                WA_LOG_LEVEL: 'trace',
                 WA_LOG_FILE: 'bot-baileys.log'
             }
         }
