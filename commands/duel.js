@@ -72,11 +72,9 @@ export default {
             console.log(`!duel: challenge from ${authorId} to ${targetId} lapsed unanswered in ${jid}`);
             try {
                 // Live socket: these timers run a minute or more after they were
-                // set, and a reconnect in between leaves the captured one dead
-                await getSock()?.sendMessage(jid, {
-                    text: `@${targetId.split('@')[0]} never showed.`,
-                    mentions: [targetId]
-                });
+                // set, and a reconnect in between leaves the captured one dead.
+                // Plain name, no mention — only the opening callout tags anyone.
+                await getSock()?.sendMessage(jid, { text: `${displayName(targetId)} never showed.` });
             } catch (err) {
                 console.error('Failed to announce a lapsed duel challenge:', err);
             }
@@ -96,8 +94,7 @@ async function acceptChallenge(ctx, duel) {
 
     await humanDelay();
     await sock.sendMessage(jid, {
-        text: `It's high noon: @${challengerId.split('@')[0]} vs @${authorId.split('@')[0]}.\n60 seconds. READY.`,
-        mentions: [challengerId, authorId]
+        text: `It's high noon: ${displayName(challengerId)} vs ${displayName(authorId)}.\n60 seconds. READY.`
     });
 
     trackTimer(duel, setTimeout(() => withChatContext(jid, () => callFire(jid, duel)), COUNTDOWN_MS));

@@ -84,10 +84,7 @@ export default {
 
         await humanDelay();
         if (falseStart) {
-            await sock.sendMessage(jid, {
-                text: `@${loserId.split('@')[0]} drew before FIRE...`,
-                mentions: [loserId]
-            });
+            await sock.sendMessage(jid, { text: `${displayName(loserId)} drew before FIRE...` });
         }
 
         // Said before anyone is removed, so the loser is still in the room to

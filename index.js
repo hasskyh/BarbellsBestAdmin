@@ -17,7 +17,7 @@ import { isOwner } from './lib/permissions.js';
 import { setBotIdentity } from './lib/botIdentity.js';
 import { getAuthorId, getAuthorPn, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
 import { recordLidMapping } from './lib/lidMapping.js';
-import { isAnnouncementGroup, primeGroupFacts } from './lib/community.js';
+import { cachedGroupMetadata, isAnnouncementGroup, primeGroupFacts, refreshGroupMetadata } from './lib/community.js';
 
 loadEnvFile(fromRoot('.env'));
 
@@ -192,7 +192,12 @@ async function connect() {
     const sock = makeWASocket({
         auth: state,
         version,
-        logger: createBaileysLogger()
+        logger: createBaileysLogger(),
+        // Without this Baileys asks the server for a group's participant list
+        // before every single group message, so the server sees a steady
+        // stream of <iq type='get'> alongside the messages themselves. Serving
+        // it from lib/community.js's cache removes all of that.
+        cachedGroupMetadata
     });
 
     setSock(sock);
@@ -208,6 +213,13 @@ async function connect() {
     });
     sock.ev.on('groups.update', (updates) => {
         for (const update of updates) recordGroupName(update.id, update.subject);
+    });
+
+    // Somebody joined or left, so the cached participant list is stale — and a
+    // stale list means a new member's messages can't be encrypted for them.
+    // Fires for the bot's own removals and adds too.
+    sock.ev.on('group-participants.update', ({ id }) => {
+        refreshGroupMetadata(id).catch((err) => console.error('Failed to refresh group metadata:', err));
     });
 
     let botJid = '';
