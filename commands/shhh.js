@@ -31,11 +31,16 @@ export default {
                 console.log(`!shhh: non-superuser ${authorId} kicked for ${kickMs}ms after trying to use it without permission`);
 
                 setTimeout(async () => {
-                    // By lid, never by phone-number jid: that gets the session
-                    // killed outright in a lid-addressed group (lib/lidMapping.js)
+                    // Same as the duel loser: adding somebody back can't work in
+                    // a lid-addressed group, so hand them an invite link instead
+                    // of attempting it (see lib/lidMapping.js)
                     try {
-                        const [result] = await sock.groupParticipantsUpdate(jid, [authorId], 'add');
-                        console.log(`!shhh: adding ${authorId} back after their timeout returned ${result?.status ?? 'unknown'}`);
+                        const code = await sock.groupInviteCode(jid);
+                        await sock.sendMessage(jid, {
+                            text: `@${authorId.split('@')[0]} timeout over: https://chat.whatsapp.com/${code}`,
+                            mentions: [authorId]
+                        });
+                        console.log(`!shhh: posted an invite link for ${authorId} after their timeout`);
                     } catch (err) {
                         console.error('Failed to add participant back after !shhh timeout kick:', err);
                     }

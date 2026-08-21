@@ -67,24 +67,13 @@ export default {
         }
 
         setTimeout(() => withChatContext(jid, async () => {
-            // By lid, deliberately. Adding by phone-number jid in a
-            // lid-addressed group makes WhatsApp terminate the whole session
-            // (a 401 within milliseconds of the add, twice on 2026-08-20) —
-            // see the warning in lib/lidMapping.js. By lid the add usually
-            // fails with a survivable 500 instead, so the invite link below is
-            // the realistic way back in.
-            let added = false;
-            try {
-                const [result] = await sock.groupParticipantsUpdate(jid, [loserId], 'add');
-                added = result?.status === '200';
-                console.log(`Duel sentence served: adding ${loserId} back after ${seconds}s returned ${result?.status ?? 'unknown'}`);
-            } catch (err) {
-                console.error('Failed to add the sentenced duel loser back:', err);
-            }
-            if (added) return;
-
-            // WhatsApp won't let the bot pull them back in, so hand them the
-            // door instead — they can rejoin themselves
+            // No add attempt at all. In a lid-addressed group — which every
+            // group here is — adding a participant back never once worked:
+            // by lid WhatsApp answers 500, and each of the three sessions lost
+            // on 2026-08-20 died within a second of an add attempt (see
+            // lib/lidMapping.js). Since it cannot succeed, trying it only
+            // leaves a suspect in the timeline. An invite link is the way back.
+            console.log(`Duel sentence served for ${loserId} after ${seconds}s — posting an invite link rather than re-adding`);
             try {
                 const code = await sock.groupInviteCode(jid);
                 await sock.sendMessage(jid, {

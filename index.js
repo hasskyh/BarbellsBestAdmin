@@ -244,8 +244,11 @@ async function connect() {
                 // and it logs in again with the same dead credentials every few
                 // seconds — 73 times over on 2026-08-20. Nothing here can mend a
                 // logged-out session (it needs a person and the phone), so idle
-                // quietly instead of hammering WhatsApp's login endpoint, which
-                // is exactly the traffic that gets an account flagged.
+                // instead of hammering WhatsApp's login endpoint, which is
+                // exactly the traffic that gets an account flagged. Silently:
+                // a dead session is obvious from the bot not answering !ping,
+                // and it can't answer !log either, so repeating it in the log
+                // would only bury the lines that explain what happened.
                 setInterval(() => {}, 1 << 30); // deliberately not unref'd
             } else if (statusCode === DisconnectReason.connectionReplaced) {
                 // 440: something else logged in with these same credentials and
