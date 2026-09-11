@@ -21,6 +21,7 @@ groupNames.json
 pickTracker.json
 transcript.json
 topics.json
+lidMapping.json
 
 # Logs
 bot.log
