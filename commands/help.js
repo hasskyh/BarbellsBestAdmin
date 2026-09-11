@@ -22,9 +22,10 @@ export default {
         if (await isSuperuserTier(sock, jid, authorId)) {
             lines.push(
                 '',
-                'Superuser commands (also available to any admin of this chat):',
+                'Admin commands:',
                 '!adminme: grants admin tier',
                 '!unadmin: revokes admin status',
+                '!ban: bans someone, deletes their message, and sweeps through all chats removing them',
                 '!delete: delete message',
                 '!ping: bot status, config, and reminders',
                 '!toggle <name>: turns a command on/off (names match !ping\'s config list)',

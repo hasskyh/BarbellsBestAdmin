@@ -1,7 +1,7 @@
 import { isBot } from '../lib/botIdentity.js';
 import { isOwner, isSuperuserTier, rejectUnlessAuthorized } from '../lib/permissions.js';
 import { humanDelay } from '../lib/time.js';
-import { reply, resolveRequiredReplyTarget } from '../lib/wa.js';
+import { getQuotedKey, reply, resolveRequiredReplyTarget } from '../lib/wa.js';
 
 // A superuser kick, scoped to the chat it's used in. Nothing is persisted —
 // there's no banlist and no rejoin enforcement, so an invite link still gets
@@ -38,6 +38,14 @@ export default {
         if (isBot(targetId)) {
             await reply(sock, msg, "Can't ban the bot itself.");
             return;
+        }
+
+        // Take the offending message down too — same delete !delete does,
+        // just folded into the ban so it's one command instead of two.
+        try {
+            await sock.sendMessage(jid, { delete: getQuotedKey(msg) });
+        } catch (err) {
+            console.error(`!ban: failed to delete the replied-to message from ${targetId}:`, err);
         }
 
         // This group only, deliberately: community-scoped removal is reserved
