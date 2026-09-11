@@ -20,7 +20,7 @@ export default {
         const minutes = Math.floor((uptimeSec % 3600) / 60);
         const seconds = uptimeSec % 60;
 
-        if (!isSuperuserTier(authorId)) {
+        if (!(await isSuperuserTier(sock, jid, authorId))) {
             await reply(sock, msg, `Uptime: ${hours}h ${minutes}m ${seconds}s`)
             return;
         }

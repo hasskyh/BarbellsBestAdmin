@@ -9,7 +9,7 @@ export default {
         return firstWord === '!help';
     },
     async handler(ctx) {
-        const { sock, msg, authorId } = ctx;
+        const { sock, msg, jid, authorId } = ctx;
 
         const publicHelp = [
             '!ping: Bot uptime',
@@ -19,10 +19,10 @@ export default {
         ];
 
         const lines = [...publicHelp];
-        if (isSuperuserTier(authorId)) {
+        if (await isSuperuserTier(sock, jid, authorId)) {
             lines.push(
                 '',
-                'Superuser commands:',
+                'Superuser commands (also available to any admin of this chat):',
                 '!adminme: grants admin tier',
                 '!unadmin: revokes admin status',
                 '!delete: delete message',
@@ -34,8 +34,6 @@ export default {
             lines.push(
                 '',
                 'Owner commands:',
-                '!sume: grants superuser tier',
-                '!unsu: revokes superuser tier',
                 '!log (+ more g\'s): recent bot log lines, each extra g reaches one chunk further back',
                 '!state: reminders, known members, and superuser tier',
             );

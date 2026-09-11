@@ -11,7 +11,7 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, jid, authorId } = ctx;
-        if (await rejectUnlessAuthorized(sock, msg, isSuperuserTier(authorId), 'No')) return;
+        if (await rejectUnlessAuthorized(sock, msg, await isSuperuserTier(sock, jid, authorId), 'No')) return;
 
         // Sent as a reply — make whoever you're replying to an admin; otherwise make yourself one
         const targetId = resolveReplyOrSelfTarget(msg, authorId);

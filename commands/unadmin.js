@@ -12,7 +12,7 @@ export default {
     },
     async handler(ctx) {
         const { sock, msg, jid, authorId } = ctx;
-        if (await rejectUnlessAuthorized(sock, msg, isSuperuserTier(authorId), 'You are not a superuser.')) return;
+        if (await rejectUnlessAuthorized(sock, msg, await isSuperuserTier(sock, jid, authorId), 'You are not a superuser.')) return;
 
         const targetId = resolveRequiredReplyTarget(msg);
         if (!targetId) {

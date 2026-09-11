@@ -16,8 +16,8 @@ export default {
         return firstWord === '!toggle';
     },
     async handler(ctx) {
-        const { sock, msg, authorId, body } = ctx;
-        if (await rejectUnlessAuthorized(sock, msg, isSuperuserTier(authorId), 'You are not a superuser.')) return;
+        const { sock, msg, jid, authorId, body } = ctx;
+        if (await rejectUnlessAuthorized(sock, msg, await isSuperuserTier(sock, jid, authorId), 'You are not a superuser.')) return;
 
         const requested = body.split(/\s+/)[1];
         const key = requested

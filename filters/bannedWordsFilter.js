@@ -10,7 +10,7 @@ export default {
     configKey: 'bannedWordsFilter',
     async run(ctx) {
         const { sock, msg, jid, authorId, body } = ctx;
-        if (isSuperuserTier(authorId)) return;
+        if (await isSuperuserTier(sock, jid, authorId)) return;
 
         const lowerBody = body.toLowerCase();
         const matchedWord = config.bannedWords.find((word) => lowerBody.includes(word.toLowerCase()));
