@@ -42,8 +42,10 @@ export default {
 
         // Take the offending message down too — same delete !delete does,
         // just folded into the ban so it's one command instead of two.
+        let deleted = false;
         try {
             await sock.sendMessage(jid, { delete: getQuotedKey(msg) });
+            deleted = true;
         } catch (err) {
             console.error(`!ban: failed to delete the replied-to message from ${targetId}:`, err);
         }
@@ -55,12 +57,15 @@ export default {
         // fragile half of the operation.
         await humanDelay();
         const [result] = await sock.groupParticipantsUpdate(jid, [targetId], 'remove');
-        if (result?.status !== '200') {
+        const kicked = result?.status === '200';
+        if (!kicked) {
             console.error(`!ban: removing ${targetId} from ${jid} returned status ${result?.status ?? 'unknown'}`);
         }
 
-        await humanDelay();
-        await reply(sock, msg, `🔨 @${targetId.split('@')[0]} removed from this group.`, { mentions: [targetId] });
+        // A "done" reply when either half actually failed would be a false
+        // all-clear — worse than staying quiet, since the errors above are
+        // already logged for whoever's watching.
+        if (!deleted || !kicked) return;
 
         console.log(`!ban: ${authorId} banned ${targetId} from ${jid}`);
     }
