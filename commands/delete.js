@@ -9,10 +9,10 @@ export default {
         return body === '!delete';
     },
     async handler(ctx) {
-        const { sock, msg, jid, authorId, botJid } = ctx;
+        const { sock, msg, jid, authorId } = ctx;
         if (await rejectUnlessAuthorized(sock, msg, isSuperuserTier(authorId), 'You are not a superuser.')) return;
 
-        const quotedKey = getQuotedKey(msg, botJid);
+        const quotedKey = getQuotedKey(msg);
         if (!quotedKey) {
             await reply(sock, msg, 'Usage: reply to a message with !delete to delete it.');
             return;

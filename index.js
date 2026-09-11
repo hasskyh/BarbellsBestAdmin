@@ -3,7 +3,7 @@ import makeWASocket, { useMultiFileAuthState, DisconnectReason, jidNormalizedUse
 import qrcode from 'qrcode-terminal';
 
 import { loadEnvFile } from './lib/env.js';
-import './lib/logger.js'; // side-effecting: tees console.log/error into bot.log
+import { withChatContext } from './lib/logger.js'; // also side-effecting: tees console.log/error into bot.log
 import { fromRoot } from './lib/paths.js';
 import { resolveWaVersion } from './lib/waVersion.js';
 import { createBaileysLogger } from './lib/waLogger.js';
@@ -12,7 +12,10 @@ import { reminders, scheduleReminder } from './lib/reminders.js';
 import { recordName } from './lib/names.js';
 import { recordGroupName } from './lib/groupNames.js';
 import { config } from './lib/config.js';
-import { getAuthorId, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
+import { setBotIdentity } from './lib/botIdentity.js';
+import { getAuthorId, getAuthorPn, getChatJid, getMessageText, isGroupJid, isReactionMessage } from './lib/wa.js';
+import { recordLidMapping } from './lib/lidMapping.js';
+import { cachedGroupMetadata, isAnnouncementGroup, primeGroupFacts, refreshGroupMetadata } from './lib/community.js';
 
 loadEnvFile(fromRoot('.env'));
 
@@ -29,6 +32,14 @@ const TRAILING_FILTER_ORDER = 90; // filters at/above this run after commands, n
 const MAX_BACKLOG_AGE_MS = 100_000;
 const MAX_TRACKED_MESSAGE_IDS = 2000;
 const processedMessageIds = new Set();
+
+// Reconnect pacing. Doubling from a second up to half a minute, reset by a
+// connection that actually opens, so a one-off drop still comes back promptly
+// while a persistent refusal stops being a hot loop.
+const RECONNECT_BASE_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
+const CONFLICT_RETRY_MS = 30_000; // 440: another client holds the session
+let reconnectAttempts = 0;
 
 function alreadyProcessed(id) {
     if (processedMessageIds.has(id)) return true;
@@ -113,9 +124,16 @@ async function handleMessage(sock, botJid, msg) {
 
     if (!isGroupJid(jid)) return;
 
-    for (const filter of leadingFilters) {
-        const result = await runFilter(filter, ctx);
-        if (result?.stop) return;
+    // A community's announcement chat is the admins' broadcast channel, so
+    // every filter sits it out — moderating it would only ever mean policing
+    // the people running the community. Commands still work there.
+    const skipFilters = await isAnnouncementGroup(sock, jid);
+
+    if (!skipFilters) {
+        for (const filter of leadingFilters) {
+            const result = await runFilter(filter, ctx);
+            if (result?.stop) return;
+        }
     }
 
     for (const command of groupScopeCommands) {
@@ -125,8 +143,10 @@ async function handleMessage(sock, botJid, msg) {
         }
     }
 
-    for (const filter of trailingFilters) {
-        await runFilter(filter, ctx);
+    if (!skipFilters) {
+        for (const filter of trailingFilters) {
+            await runFilter(filter, ctx);
+        }
     }
 }
 
@@ -137,7 +157,12 @@ async function connect() {
     const sock = makeWASocket({
         auth: state,
         version,
-        logger: createBaileysLogger()
+        logger: createBaileysLogger(),
+        // Without this Baileys asks the server for a group's participant list
+        // before every single group message, so the server sees a steady
+        // stream of <iq type='get'> alongside the messages themselves. Serving
+        // it from lib/community.js's cache removes all of that.
+        cachedGroupMetadata
     });
 
     setSock(sock);
@@ -146,11 +171,20 @@ async function connect() {
     // Group subjects don't ride along on every message the way pushName
     // does for a sender's own name — these only fire on creation/rename, so
     // prime the cache with everything the bot's currently in once connected
+    // (the same sweep also seeds which groups are community announcement
+    // chats, see lib/community.js)
     sock.ev.on('groups.upsert', (groups) => {
         for (const group of groups) recordGroupName(group.id, group.subject);
     });
     sock.ev.on('groups.update', (updates) => {
         for (const update of updates) recordGroupName(update.id, update.subject);
+    });
+
+    // Somebody joined or left, so the cached participant list is stale — and a
+    // stale list means a new member's messages can't be encrypted for them.
+    // Fires for the bot's own removals and adds too.
+    sock.ev.on('group-participants.update', ({ id }) => {
+        refreshGroupMetadata(id).catch((err) => console.error('Failed to refresh group metadata:', err));
     });
 
     let botJid = '';
@@ -164,8 +198,14 @@ async function connect() {
 
         if (connection === 'open') {
             botJid = jidNormalizedUser(sock.user.id);
+            // Both of the bot's jids, so isBot() recognises it in lid-addressed
+            // groups too — see lib/botIdentity.js
+            setBotIdentity(sock.user);
+            reconnectAttempts = 0; // a real connection clears the backoff
             console.log(`Spam Moderation Bot is online! (${botJid})`);
-            sock.groupFetchAllParticipating().catch((err) => console.error('Failed to prime group name cache:', err));
+            sock.groupFetchAllParticipating()
+                .then(primeGroupFacts)
+                .catch((err) => console.error('Failed to prime the group name/community caches:', err));
         }
 
         if (connection === 'close') {
@@ -173,10 +213,39 @@ async function connect() {
 
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             if (statusCode === DisconnectReason.loggedOut) {
-                console.error('Session logged out — delete the auth/ folder and restart to re-pair with a new QR code.');
+                console.error('Session logged out — delete the auth/ folder and restart to re-pair with a new QR code.', lastDisconnect?.error);
+
+                // Hold the process open rather than letting it fall off the end
+                // of the event loop. With no socket and no reconnect there is
+                // nothing left to keep Node alive, so it exits, pm2 restarts it,
+                // and it logs in again with the same dead credentials every few
+                // seconds — 73 times over on 2026-08-20. Nothing here can mend a
+                // logged-out session (it needs a person and the phone), so idle
+                // instead of hammering WhatsApp's login endpoint, which is
+                // exactly the traffic that gets an account flagged. Silently:
+                // a dead session is obvious from the bot not answering !ping,
+                // and it can't answer !log either, so repeating it in the log
+                // would only bury the lines that explain what happened.
+                setInterval(() => {}, 1 << 30); // deliberately not unref'd
+            } else if (statusCode === DisconnectReason.connectionReplaced) {
+                // 440: something else logged in with these same credentials and
+                // took the session. Reconnecting straight away boots the other
+                // client, which reconnects and boots this one, and the pair spin
+                // against each other about once a second — which is what a stray
+                // `node index.js` left running alongside the pm2 service did on
+                // 2026-08-20. Back off hard and name the cause; whichever copy is
+                // meant to survive can hold the session while the other waits.
+                console.error(`Connection replaced — another client is using these credentials (check for a second bot process). Waiting ${CONFLICT_RETRY_MS}ms.`);
+                setTimeout(() => connect().catch((err) => console.error('Failed to reconnect:', err)), CONFLICT_RETRY_MS);
             } else {
-                console.error(`Connection closed (status ${statusCode ?? 'unknown'}), reconnecting...`, lastDisconnect?.error);
-                connect().catch((err) => console.error('Failed to reconnect:', err));
+                // Backed off rather than immediate: a close that repeats (a
+                // conflict, a network partition, WhatsApp refusing us) otherwise
+                // becomes a hot reconnect loop that hammers the server and buries
+                // the log under one line per second.
+                const delayMs = Math.min(RECONNECT_BASE_MS * 2 ** reconnectAttempts, RECONNECT_MAX_MS);
+                reconnectAttempts++;
+                console.error(`Connection closed (status ${statusCode ?? 'unknown'}), reconnecting in ${delayMs}ms...`, lastDisconnect?.error);
+                setTimeout(() => connect().catch((err) => console.error('Failed to reconnect:', err)), delayMs);
             }
         }
     });
@@ -200,11 +269,19 @@ async function connect() {
             if (msg.key.fromMe) continue;
 
             recordName(getAuthorId(msg), msg.pushName);
+            // Cheap to do here and nowhere else to get it: some operations
+            // (adding somebody, community removals) only work on the
+            // phone-number jid — see lib/lidMapping.js
+            recordLidMapping(getAuthorId(msg), getAuthorPn(msg));
 
             // Handled independently per message rather than awaited in
             // sequence, so a slow command (or one waiting on a rate-limited
             // API) can't stall the rest of a burst of incoming messages.
-            handleMessage(sock, botJid, msg).catch((err) => console.error('Unhandled error in message handler:', err));
+            // Bound to the chat for the whole dispatch (see lib/logger.js), so
+            // every log line any command or filter writes while handling this
+            // message records which chat it came from — that's what !log scopes on
+            withChatContext(msg.key.remoteJid, () =>
+                handleMessage(sock, botJid, msg).catch((err) => console.error('Unhandled error in message handler:', err)));
         }
     });
 

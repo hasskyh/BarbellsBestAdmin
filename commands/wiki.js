@@ -17,9 +17,10 @@ export default {
         }
 
         try {
-            const wikiUrl = await searchWikipedia(query);
-            if (wikiUrl) {
-                await reply(sock, msg, escapeTrailingPunctuation(wikiUrl));
+            const result = await searchWikipedia(query);
+            if (result) {
+                const link = escapeTrailingPunctuation(result.url);
+                await reply(sock, msg, result.snippet ? `${result.snippet}\n${link}` : link);
             } else {
                 await reply(sock, msg, `No Wikipedia results found for "${query}".`);
             }

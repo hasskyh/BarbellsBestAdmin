@@ -18,6 +18,9 @@ reminders.json
 names.json
 groupNames.json
 pickTracker.json
+lidMapping.json
 
 # Logs
 bot.log
+
+bot-baileys.log
