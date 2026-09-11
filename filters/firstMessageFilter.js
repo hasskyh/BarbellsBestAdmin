@@ -53,7 +53,7 @@ export default {
 
         if (config.linkFilter && hasLink) {
             await moderateAndPunish(sock, msg, jid, authorId, {
-                warning: `⚠️ @${authorId.split('@')[0]} was automatically removed. First-message link posting is restricted. Contact @${ownerId().split('@')[0]} about reversing the ban.`,
+                warning: `Contact @${ownerId().split('@')[0]} about reversing the ban.`,
                 mentions: [authorId, ownerId()].filter(Boolean),
                 punish: () => removeFromCommunity(sock, jid, authorId),
                 successLog: `Removed ${authorId} for first-message link: "${body}"`,
@@ -64,7 +64,7 @@ export default {
 
         if (config.keywordFilter && hasBannedKeyword) {
             await moderateAndPunish(sock, msg, jid, authorId, {
-                warning: `⚠️ @${authorId.split('@')[0]} was automatically removed. No selling Bruno Mars or Ariana Grande tickets here.`,
+                warning: `Contact @${ownerId().split('@')[0]} about reversing the ban.`,
                 punish: () => removeFromCommunity(sock, jid, authorId),
                 successLog: `Removed ${authorId} for first-message keyword match (sell/ticket + artist): "${body}"`,
                 errorLog: 'Failed to moderate ticket-scalping message:'
