@@ -20,7 +20,7 @@ import { removeFromCommunity } from '../lib/community.js';
 // fire on a missing space after a full stop — "that was great.it was fun".
 const LINK_REGEX = /(?:https?:\/\/|www\.)\S+|\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.(?:(?:com|net|org|io|co|uk|gg|ly|tv|fm|cc|ca|de|fr|es|nl|ru|eu|au|app|dev|shop|store|info|biz|xyz|link|site|online|live)\b(?:\/\S*)?|(?:to|it|in|me|us)\b\/\S*)/i;
 const SELL_OR_TICKET_WORDS = ['sell', 'ticket'];
-const ARTIST_WORDS = ['bruno', 'mars', 'ariane', 'grande', 'taylor', 'swift', "dm"];
+const ARTIST_WORDS = ['bruno', 'mars', 'ariane', 'grande', 'taylor', 'swift', "dm", "give away", "giving away", "give"];
 
 // Vets a member's first message in the chat: an unvetted sender posting a
 // link or a ticket-scalping keyword combo gets removed; a clean first
