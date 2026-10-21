@@ -19,6 +19,7 @@ import { removeFromCommunity } from '../lib/community.js';
 // requires a /path, since those double as English words and would otherwise
 // fire on a missing space after a full stop — "that was great.it was fun".
 const LINK_REGEX = /(?:https?:\/\/|www\.)\S+|\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.(?:(?:com|net|org|io|co|uk|gg|ly|tv|fm|cc|ca|de|fr|es|nl|ru|eu|au|app|dev|shop|store|info|biz|xyz|link|site|online|live)\b(?:\/\S*)?|(?:to|it|in|me|us)\b\/\S*)/i;
+const NUMBER_REGEX = /^\+[1-9][\d\s.-]{1,14}\d$/;
 const SELL_OR_TICKET_WORDS = ['sell', 'ticket'];
 const ARTIST_WORDS = ['bruno', 'mars', 'ariane', 'grande', 'taylor', 'swift', "dm", "give away", "giving away", "olivia", "rodrigo"];
 
@@ -45,7 +46,7 @@ export default {
         // time rather than clearing them on a message we never actually read.
         if (!body.trim()) return;
 
-        const hasLink = LINK_REGEX.test(body);
+        const hasLink = LINK_REGEX.test(body) || NUMBER_REGEX.test(body);
         const lowerBody = body.toLowerCase();
         const hasSellOrTicket = SELL_OR_TICKET_WORDS.some((word) => lowerBody.includes(word));
         const hasArtist = ARTIST_WORDS.some((word) => lowerBody.includes(word));
