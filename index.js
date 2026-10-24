@@ -40,6 +40,7 @@ const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
 const CONFLICT_RETRY_MS = 30_000; // 440: another client holds the session
 let reconnectAttempts = 0;
+let disconnectedAt = null; // set while down, so a drop and its recovery each log exactly once
 
 function alreadyProcessed(id) {
     if (processedMessageIds.has(id)) return true;
@@ -67,9 +68,6 @@ const allFilters = (await loadModules('filters')).sort((a, b) => (a.order ?? 0) 
 const leadingFilters = allFilters.filter((f) => (f.order ?? 0) < TRAILING_FILTER_ORDER);
 const trailingFilters = allFilters.filter((f) => (f.order ?? 0) >= TRAILING_FILTER_ORDER);
 
-console.log(`Loaded ${commands.length} commands: ${commands.map((c) => c.name).join(', ')}`);
-console.log(`Loaded ${allFilters.length} filters (in order): ${allFilters.map((f) => f.name).join(', ')}`);
-
 function isConfigEnabled(configKey) {
     return configKey == null || config[configKey] !== false;
 }
@@ -77,13 +75,10 @@ function isConfigEnabled(configKey) {
 async function runCommand(command, ctx) {
     if (!isConfigEnabled(command.configKey)) return;
 
-    const startedAt = Date.now();
     try {
         await command.handler(ctx);
     } catch (err) {
         console.error(`Command "${command.name}" threw:`, err);
-    } finally {
-        console.log(`Command "${command.name}" took ${Date.now() - startedAt}ms`);
     }
 }
 
@@ -202,7 +197,12 @@ async function connect() {
             // groups too — see lib/botIdentity.js
             setBotIdentity(sock.user);
             reconnectAttempts = 0; // a real connection clears the backoff
-            console.log(`Spam Moderation Bot is online! (${botJid})`);
+            if (disconnectedAt) {
+                console.log(`Reconnected after ${Math.round((Date.now() - disconnectedAt) / 1000)}s`);
+                disconnectedAt = null;
+            } else {
+                console.log(`Spam Moderation Bot is online! (${botJid})`);
+            }
             sock.groupFetchAllParticipating()
                 .then(primeGroupFacts)
                 .catch((err) => console.error('Failed to prime the group name/community caches:', err));
@@ -212,8 +212,11 @@ async function connect() {
             if (shuttingDown) return; // sock.end() during shutdown() fires this same event — not a real drop
 
             const statusCode = lastDisconnect?.error?.output?.statusCode;
+            const reason = lastDisconnect?.error?.output?.payload?.message || lastDisconnect?.error?.message || 'no reason given';
+            const firstDrop = !disconnectedAt;
+            disconnectedAt ??= Date.now();
             if (statusCode === DisconnectReason.loggedOut) {
-                console.error('Session logged out — delete the auth/ folder and restart to re-pair with a new QR code.', lastDisconnect?.error);
+                if (firstDrop) console.error('Disconnected: session logged out — delete the auth/ folder and restart to re-pair with a new QR code.');
 
                 // Hold the process open rather than letting it fall off the end
                 // of the event loop. With no socket and no reconnect there is
@@ -235,7 +238,7 @@ async function connect() {
                 // `node index.js` left running alongside the pm2 service did on
                 // 2026-08-20. Back off hard and name the cause; whichever copy is
                 // meant to survive can hold the session while the other waits.
-                console.error(`Connection replaced — another client is using these credentials (check for a second bot process). Waiting ${CONFLICT_RETRY_MS}ms.`);
+                if (firstDrop) console.error(`Disconnected: connection replaced by another client using these credentials (check for a second bot process) — retrying every ${CONFLICT_RETRY_MS / 1000}s`);
                 setTimeout(() => connect().catch((err) => console.error('Failed to reconnect:', err)), CONFLICT_RETRY_MS);
             } else {
                 // Backed off rather than immediate: a close that repeats (a
@@ -244,7 +247,7 @@ async function connect() {
                 // the log under one line per second.
                 const delayMs = Math.min(RECONNECT_BASE_MS * 2 ** reconnectAttempts, RECONNECT_MAX_MS);
                 reconnectAttempts++;
-                console.error(`Connection closed (status ${statusCode ?? 'unknown'}), reconnecting in ${delayMs}ms...`, lastDisconnect?.error);
+                if (firstDrop) console.error(`Disconnected (status ${statusCode ?? 'unknown'}: ${reason}) — reconnecting`);
                 setTimeout(() => connect().catch((err) => console.error('Failed to reconnect:', err)), delayMs);
             }
         }

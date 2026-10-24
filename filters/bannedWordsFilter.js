@@ -16,11 +16,11 @@ export default {
         const matchedWord = config.bannedWords.find((word) => lowerBody.includes(word.toLowerCase()));
         if (!matchedWord) return;
 
-        console.log(`Banned word "${matchedWord}" matched from ${authorId}: "${body}"`);
         // Delete + call them out, but don't touch their admin status
         await moderateAndPunish(sock, msg, jid, authorId, {
             warning: `⚠️ @${authorId.split('@')[0]} used a banned word.`,
-            successLog: `Deleted banned-word message from ${authorId} for "${matchedWord}"`,
+            filterName: 'Banned words filter',
+            action: `message deleted (matched "${matchedWord}")`,
             errorLog: 'Failed to moderate banned-word message:'
         });
     }

@@ -59,7 +59,8 @@ export default {
                 warning: `Contact @${ownerId().split('@')[0]} about reversing the ban.`,
                 mentions: [authorId, ownerId()].filter(Boolean),
                 punish: () => removeFromCommunity(sock, jid, authorId),
-                successLog: `Removed ${authorId} for first-message link or phone: "${body}"`,
+                filterName: 'First-message filter',
+                action: 'removed for link/phone number',
                 errorLog: 'Failed to moderate link message:'
             });
             return;
@@ -69,7 +70,8 @@ export default {
             await moderateAndPunish(sock, msg, jid, authorId, {
                 warning: `Contact @${ownerId().split('@')[0]} about reversing the ban.`,
                 punish: () => removeFromCommunity(sock, jid, authorId),
-                successLog: `Removed ${authorId} for first-message keyword match: "${body}"`,
+                filterName: 'First-message filter',
+                action: 'removed for banned keywords',
                 errorLog: 'Failed to moderate scam message:'
             });
             return;
@@ -80,12 +82,10 @@ export default {
         // whitelist is permanent — so a link posted while linkFilter was off
         // used to buy the sender a lifetime exemption from it.
         if (!config.linkFilter || !config.keywordFilter) {
-            console.log(`Not whitelisting ${authorId} — a first-message check is disabled (linkFilter=${config.linkFilter}, keywordFilter=${config.keywordFilter})`);
             return;
         }
 
         knownMembers.add(authorId);
         saveKnownMembers();
-        console.log(`Whitelisted ${authorId} after a clean first message (${knownMembers.size} known members total)`);
     }
 };
