@@ -24,3 +24,8 @@ lidMapping.json
 bot.log
 
 bot-baileys.log
+
+# More runtime state and editor leftovers seen on the VM
+state.json
+data/*.bak-*
+*.save
