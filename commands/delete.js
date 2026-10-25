@@ -20,7 +20,7 @@ export default {
 
         try {
             await sock.sendMessage(jid, { delete: quotedKey });
-            console.log(`!delete: deleted message from ${quotedKey.participant || jid}`);
+            console.log(`  ↳ deleted message from ${quotedKey.participant || jid}`);
         } catch (err) {
             console.error('Failed to delete message via !delete:', err);
         }

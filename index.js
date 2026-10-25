@@ -104,6 +104,13 @@ async function handleMessage(sock, botJid, msg) {
     const firstWord = body.split(/\s+/)[0];
     const ctx = { sock, msg, jid, authorId, botJid, body, firstWord };
 
+    // Commands are matched case-insensitively ("!Delete" works) without every
+    // matcher having to remember to lowercase. Only the command word is folded:
+    // the arguments after it (search terms, reminder text) keep their case, and
+    // handlers still read the untouched ctx.body.
+    const matchFirstWord = firstWord.toLowerCase();
+    const matchBody = matchFirstWord + body.slice(firstWord.length);
+
     if (body.startsWith('!')) {
         console.log('Command received:', { body, jid, authorId, isGroup: isGroupJid(jid) });
     }
@@ -111,7 +118,7 @@ async function handleMessage(sock, botJid, msg) {
     // !ping and !help work in both group and private chats — everything else
     // (commands and filters alike) is group-only
     for (const command of anyScopeCommands) {
-        if (command.match(body, firstWord)) {
+        if (command.match(matchBody, matchFirstWord)) {
             await runCommand(command, ctx);
             return;
         }
@@ -132,7 +139,7 @@ async function handleMessage(sock, botJid, msg) {
     }
 
     for (const command of groupScopeCommands) {
-        if (command.match(body, firstWord)) {
+        if (command.match(matchBody, matchFirstWord)) {
             await runCommand(command, ctx);
             break;
         }

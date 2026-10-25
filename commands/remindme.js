@@ -39,7 +39,7 @@ export default {
         addReminder(reminder);
         scheduleReminder(reminder);
 
-        console.log(`!remindme: scheduled for ${authorId} in ${durationMs}ms (due ${new Date(reminder.dueAt).toISOString()}), message: "${reminderText}"`);
+        console.log(`  ↳ reminder scheduled in ${durationMs}ms (due ${new Date(reminder.dueAt).toISOString()}), message: "${reminderText}"`);
         await reply(sock, msg, `I'll remind you in ${amount} ${unit}.`);
     }
 };

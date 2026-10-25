@@ -25,7 +25,7 @@ export default {
 
         try {
             await sock.groupParticipantsUpdate(jid, [targetId], 'promote');
-            console.log(`!adminme: promoted ${targetId} ${scope}${targetId === authorId ? ' (self)' : ' (via reply)'}`);
+            console.log(`  ↳ promoted ${targetId} ${scope}${targetId === authorId ? ' (self)' : ' (via reply)'}`);
         } catch (err) {
             // Throws if the target is already an admin — harmless, ignore.
             // Being made a community admin above can be what put them there.

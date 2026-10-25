@@ -71,9 +71,7 @@ export default {
 
         const scoped = isGroupJid(jid);
         if (scoped) {
-            const total = lines.length;
             lines = lines.filter((line) => scopedToChat(line, jid)).map(stripChatTag);
-            console.log(`!log: scoped ${total} lines down to ${lines.length}`);
         }
 
         // Oldest line first overall, so each chunk — and the sequence of

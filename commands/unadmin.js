@@ -28,7 +28,7 @@ export default {
         try {
             await humanDelay();
             await sock.groupParticipantsUpdate(jid, [targetId], 'demote');
-            console.log(`!unadmin: demoted ${targetId} ${scope}`);
+            console.log(`  ↳ demoted ${targetId} ${scope}`);
         } catch (err) {
             console.error('Failed to unadmin target:', err);
         }

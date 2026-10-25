@@ -67,6 +67,6 @@ export default {
         // already logged for whoever's watching.
         if (!deleted || !kicked) return;
 
-        console.log(`!ban: ${authorId} banned ${targetId} from ${jid}`);
+        console.log(`  ↳ banned ${targetId} from ${jid}`);
     }
 };

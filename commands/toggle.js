@@ -31,7 +31,7 @@ export default {
 
         config[key] = !config[key];
         saveConfig();
-        console.log(`!toggle: ${key} set to ${config[key]} by ${authorId}`);
+        console.log(`  ↳ ${key} set to ${config[key]}`);
         await reply(sock, msg, `${config[key] ? '✅' : '❌'} ${key}`);
     }
 };
