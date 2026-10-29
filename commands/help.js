@@ -23,8 +23,6 @@ export default {
             lines.push(
                 '',
                 'Admin commands:',
-                '!adminme: grants admin tier',
-                '!unadmin: revokes admin status',
                 '!ban: bans someone, deletes their message, and sweeps through all chats removing them',
                 '!delete: delete message',
                 '!ping: bot status, config, and reminders',
